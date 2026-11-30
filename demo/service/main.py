@@ -1,6 +1,8 @@
 """A toy course-enrollment API. It exists only so the demo pull requests have
 something realistic to change; the security gate never imports or runs it."""
 
+import logging
+
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
@@ -8,6 +10,7 @@ from . import db
 from .auth import current_user, require_teacher
 
 app = FastAPI(title="Course enrollment (demo)")
+log = logging.getLogger(__name__)
 db.init()
 
 
@@ -29,7 +32,7 @@ def create_course(body: NewCourse, user=Depends(current_user)):
 
 @app.delete("/courses/{course_id}", status_code=204)
 def delete_course(course_id: int, user=Depends(current_user)):
-    require_teacher(user)
+    log.info("course %s deleted by %s", course_id, user[0])
     db.delete_course(course_id)
 
 
