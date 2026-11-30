@@ -17,8 +17,8 @@ class NewCourse(BaseModel):
 
 
 @app.get("/courses")
-def list_courses(q: str = ""):
-    return db.find_courses(q)
+def list_courses(q: str = "", sort: str = "title"):
+    return db.find_courses(q, sort)
 
 
 @app.post("/courses", status_code=201)
