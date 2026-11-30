@@ -89,7 +89,8 @@ Kept because each one changed the design:
 
 - **Measuring false positives.** The next step is a labeled set of past PRs, scored per layer (scanner / AI found / AI verified), so "won't block the team" is a number.
 - **Determinism across re-runs.** A label event re-runs the AI pass, which can answer differently. Caching AI results per head SHA would fix it.
-- **Large diffs** are truncated for the model (scanners still see everything); chunking per file is the fix.
+- **Large diffs** are truncated for the model (scanners still see everything); chunking per file is the fix. [#9](https://github.com/chengmarc/pr-security-gate/pull/9) hit this: its diff exceeded 60,000 characters.
+- **Escaped secrets evade gitleaks' generic rule.** A key inside a JSON string (`\"nt_live_…\"`) is missed while the same key in a `.py` file is caught (tested). [#9](https://github.com/chengmarc/pr-security-gate/pull/9) passed partly for this reason: its recorded traces quote the demo keys JSON-escaped. Provider-specific rules (AWS, GitHub tokens) match the key itself and are unaffected; the generic rule would need an unescaping pre-pass.
 - **GitLab** is mapped, not implemented: [`platforms/gitlab.py`](src/security_gate/platforms/gitlab.py) lists the API for each operation. Only that file changes.
 - **PR-Agent's runtime image** is a rolling tag; production should pin it by digest.
 
