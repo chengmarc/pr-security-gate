@@ -1,0 +1,127 @@
+{
+  "meta": {
+    "repo": "chengmarc/pr-security-gate",
+    "pr": 5,
+    "title": "Let course search sort by any column",
+    "url": "https://github.com/chengmarc/pr-security-gate/pull/5",
+    "head_sha": "7abb9219b3ff62e7d197e99df9b506b079709c13",
+    "event": "opened",
+    "at": "2026-11-30T11:59:32+00:00"
+  },
+  "steps": [
+    {
+      "name": "reset_stale_override",
+      "reset": false,
+      "ms": 0
+    },
+    {
+      "name": "diff",
+      "files": [
+        "demo/service/db.py",
+        "demo/service/main.py"
+      ],
+      "added": 5,
+      "removed": 5,
+      "text": "diff --git a/demo/service/db.py b/demo/service/db.py\nindex 8a84b53..6cd3d4a 100644\n--- a/demo/service/db.py\n+++ b/demo/service/db.py\n@@ -28,11 +28,11 @@ def init() -> None:\n         )\n \n \n-def find_courses(keyword: str) -> list[dict]:\n+def find_courses(keyword: str, sort: str = \"title\") -> list[dict]:\n     with connect() as conn:\n         rows = conn.execute(\n-            \"SELECT id, title, capacity FROM courses WHERE title LIKE ?\",\n-            (f\"%{keyword}%\",),\n+            f\"SELECT id, title, capacity FROM courses \"\n+            f\"WHERE title LIKE '%{keyword}%' ORDER BY {sort}\"\n         )\n         return [dict(row) for row in rows]\n \ndiff --git a/demo/service/main.py b/demo/service/main.py\nindex b80cdce..bc857db 100644\n--- a/demo/service/main.py\n+++ b/demo/service/main.py\n@@ -17,8 +17,8 @@ class NewCourse(BaseModel):\n \n \n @app.get(\"/courses\")\n-def list_courses(q: str = \"\"):\n-    return db.find_courses(q)\n+def list_courses(q: str = \"\", sort: str = \"title\"):\n+    return db.find_courses(q, sort)\n \n \n @app.post(\"/courses\", status_code=201)\n",
+      "ms": 238
+    },
+    {
+      "name": "scanners",
+      "range": "609d700..7abb921",
+      "gitleaks": [],
+      "semgrep": [
+        {
+          "source": "semgrep",
+          "rule": "sql-built-from-string",
+          "category": "injection",
+          "path": "demo/service/db.py",
+          "line": 34,
+          "message": "SQL text is built from a formatted string. Pass values as parameters (?) instead.",
+          "evidence": "rows = conn.execute( f\"SELECT id, title, capacity FROM courses \" f\"WHERE title LIKE '%{keyword}%' ORDER BY {sort}\" )",
+          "side": "+",
+          "attack_path": "",
+          "verified": null,
+          "note": ""
+        }
+      ],
+      "semgrep_preexisting_ignored": 0,
+      "errors": [],
+      "ms": 2497
+    },
+    {
+      "name": "ai_security",
+      "diff_truncated": false,
+      "model": "gemini-3.5-flash-lite",
+      "attempts": [
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.5-flash-lite: ok"
+      ],
+      "candidates": [
+        {
+          "category": "injection",
+          "file": "demo/service/db.py",
+          "evidence": "            f\"WHERE title LIKE '%{keyword}%' ORDER BY {sort}\"",
+          "attack_path": "An attacker supplies a malicious SQL payload via the sort parameter to extract data or manipulate the query structure.",
+          "explanation": "The code uses Python f-strings to dynamically construct an SQL query incorporating caller-controlled input without parameterization."
+        }
+      ],
+      "checks": [
+        {
+          "category": "injection",
+          "evidence": "f\"WHERE title LIKE '%{keyword}%' ORDER BY {sort}\"",
+          "verifier_model": "gemini-3.5-flash-lite",
+          "verifier_reason": "The sort parameter is directly interpolated into the SQL query string without sanitization or parameterization, allowing for SQL injection.",
+          "outcome": "blocking"
+        }
+      ],
+      "status": "ok",
+      "ms": 13373
+    },
+    {
+      "name": "override",
+      "override": null,
+      "ms": 248
+    },
+    {
+      "name": "decision",
+      "verdict": "block",
+      "reasons": [
+        "semgrep: injection in demo/service/db.py:34",
+        "ai: injection in demo/service/db.py:35"
+      ],
+      "notices": [],
+      "blocking": [
+        {
+          "source": "semgrep",
+          "rule": "sql-built-from-string",
+          "category": "injection",
+          "path": "demo/service/db.py",
+          "line": 34,
+          "message": "SQL text is built from a formatted string. Pass values as parameters (?) instead.",
+          "evidence": "rows = conn.execute( f\"SELECT id, title, capacity FROM courses \" f\"WHERE title LIKE '%{keyword}%' ORDER BY {sort}\" )",
+          "side": "+",
+          "attack_path": "",
+          "verified": null,
+          "note": ""
+        },
+        {
+          "source": "ai",
+          "rule": "ai-security",
+          "category": "injection",
+          "path": "demo/service/db.py",
+          "line": 35,
+          "message": "The code uses Python f-strings to dynamically construct an SQL query incorporating caller-controlled input without parameterization.",
+          "evidence": "f\"WHERE title LIKE '%{keyword}%' ORDER BY {sort}\"",
+          "side": "+",
+          "attack_path": "An attacker supplies a malicious SQL payload via the sort parameter to extract data or manipulate the query structure.",
+          "verified": true,
+          "note": "verifier confirmed: The sort parameter is directly interpolated into the SQL query string without sanitization or parameterization, allowing for SQL injection."
+        }
+      ],
+      "advisory": [],
+      "ms": 0
+    }
+  ],
+  "report": "🔴 **Security gate blocked this merge**\n\n### Blocking findings\n\n| Source | Category | Where | Why |\n|---|---|---|---|\n| semgrep | injection | `demo/service/db.py:34` | SQL text is built from a formatted string. Pass values as parameters (?) instead. |\n| ai | injection | `demo/service/db.py:35` | The code uses Python f-strings to dynamically construct an SQL query incorporating caller-controlled input without parameterization. Attack: An attacker supplies a malicious SQL payload via the sort parameter to extract… |\n\nFalse positive? Fix the code, or a security owner (@chengmarc) can add the `security-ack` label. The override is recorded here and resets on new commits.\n\n<sub>Blocking comes only from scanners and verified AI security findings. General AI review (PR-Agent) is advisory and never blocks.</sub>"
+}

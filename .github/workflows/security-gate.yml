@@ -49,8 +49,10 @@ jobs:
           pip install --quiet "semgrep==${SEMGREP_VERSION}"
           cd "$RUNNER_TEMP"
           base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
-          curl -sSLO "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -sSLO "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          # --fail: an HTTP error must not be saved as if it were the file (one run
+          # failed its checksum that way); --retry for transient download errors.
+          curl -sSLO --fail --retry 3 "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSLO --fail --retry 3 "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
           sha256sum --check --ignore-missing "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
           tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"

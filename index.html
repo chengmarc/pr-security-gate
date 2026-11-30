@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pr-security-gate · replay viewer</title>
+<meta name="description" content="Step-by-step replays of real security-gate runs on demo pull requests.">
+<style>
+:root {
+  --bg: #ffffff; --bg-muted: #f6f8fa; --fg: #1f2328; --fg-muted: #59636e;
+  --border: #d1d9e0; --accent: #0969da; --accent-bg: #ddf4ff;
+  --pass: #1a7f37; --pass-bg: #dafbe1; --block: #d1242f; --block-bg: #ffebe9;
+  --warn: #9a6700; --warn-bg: #fff8c5; --add-bg: #dafbe1; --del-bg: #ffebe9;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --bg-muted: #151b23; --fg: #f0f6fc; --fg-muted: #9198a1;
+    --border: #3d444d; --accent: #4493f8; --accent-bg: #121d2f;
+    --pass: #3fb950; --pass-bg: #12261e; --block: #f85149; --block-bg: #25171c;
+    --warn: #d29922; --warn-bg: #272115; --add-bg: #12261e; --del-bg: #25171c;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+a { color: var(--accent); }
+code, pre { font-family: var(--mono); font-size: 12px; }
+header { border-bottom: 1px solid var(--border); background: var(--bg-muted); }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+header .wrap { display: flex; align-items: center; gap: 16px; padding-top: 12px; padding-bottom: 12px; flex-wrap: wrap; }
+header h1 { font-size: 16px; margin: 0; }
+header nav { margin-left: auto; display: flex; gap: 16px; }
+.lanes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+.lane { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+.lane b { display: block; }
+.lane small { color: var(--fg-muted); }
+.layout { display: grid; grid-template-columns: 290px 1fr; gap: 16px; align-items: start; margin-bottom: 40px; }
+.cases { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; position: sticky; top: 12px; }
+.cases h2 { font-size: 12px; margin: 0; padding: 8px 12px; background: var(--bg-muted); border-bottom: 1px solid var(--border); color: var(--fg-muted); text-transform: uppercase; letter-spacing: .04em; }
+.cases button { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; width: 100%;
+  padding: 9px 12px; border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cases button:last-child { border-bottom: 0; }
+.cases button:hover { background: var(--bg-muted); }
+.cases button[aria-current="true"] { background: var(--accent-bg); box-shadow: inset 3px 0 0 var(--accent); }
+.cases .num { color: var(--fg-muted); font-family: var(--mono); font-size: 12px; }
+.badge { display: inline-block; padding: 0 7px; border-radius: 2em; font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap; border: 1px solid transparent; }
+.badge.pass { color: var(--pass); background: var(--pass-bg); border-color: var(--pass); }
+.badge.block { color: var(--block); background: var(--block-bg); border-color: var(--block); }
+.badge.override { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
+.detail h2 { font-size: 20px; margin: 0 0 4px; }
+.meta { color: var(--fg-muted); margin-bottom: 12px; }
+.shows { border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 6px; padding: 10px 12px; margin-bottom: 16px; background: var(--bg-muted); }
+.steps { list-style: none; margin: 0; padding: 0; position: relative; }
+.steps::before { content: ""; position: absolute; left: 11px; top: 8px; bottom: 8px; width: 2px; background: var(--border); }
+.step { position: relative; padding-left: 36px; margin-bottom: 14px; }
+.dot { position: absolute; left: 0; top: 8px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; background: var(--bg); border: 2px solid var(--border); color: var(--fg-muted); }
+.dot.pass { border-color: var(--pass); color: var(--pass); }
+.dot.block { border-color: var(--block); color: var(--block); }
+.dot.warn { border-color: var(--warn); color: var(--warn); }
+.box { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.box > .head { display: flex; gap: 8px; align-items: baseline; padding: 8px 12px; background: var(--bg-muted); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.box > .head b { font-size: 14px; }
+.box > .head span { color: var(--fg-muted); font-size: 12px; }
+.box > .head .ms { margin-left: auto; font-family: var(--mono); }
+.box > .body { padding: 10px 12px; }
+.box > .body > :first-child { margin-top: 0; }
+.box > .body > :last-child { margin-bottom: 0; }
+.muted { color: var(--fg-muted); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border: 1px solid var(--border); padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background: var(--bg-muted); font-weight: 600; }
+td code { word-break: break-word; }
+.chain { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; padding: 0; list-style: none; font-family: var(--mono); font-size: 12px; }
+.chain li { border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; }
+.chain li.ok { border-color: var(--pass); color: var(--pass); }
+.chain li.fail { border-color: var(--block); color: var(--block); text-decoration: line-through; }
+.chain li.arrow { border: 0; color: var(--fg-muted); padding: 0; }
+details summary { cursor: pointer; color: var(--accent); }
+pre.diff { margin: 8px 0 0; padding: 0; border: 1px solid var(--border); border-radius: 6px; overflow: auto; max-height: 420px; }
+pre.diff span { display: block; padding: 0 10px; white-space: pre; }
+pre.diff .add { background: var(--add-bg); }
+pre.diff .del { background: var(--del-bg); }
+pre.diff .hunk { color: var(--fg-muted); background: var(--accent-bg); }
+pre.diff .file { font-weight: 700; background: var(--bg-muted); }
+.verdict { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
+.verdict.pass { color: var(--pass); } .verdict.block { color: var(--block); } .verdict.override { color: var(--warn); }
+ul.plain { margin: 4px 0; padding-left: 18px; }
+footer { border-top: 1px solid var(--border); color: var(--fg-muted); font-size: 12px; padding: 16px 0 32px; }
+@media (max-width: 820px) {
+  .layout, .lanes { grid-template-columns: 1fr; }
+  .cases { position: static; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>pr-security-gate · replay viewer</h1>
+    <span class="muted">real gate runs on demo PRs, step by step</span>
+    <nav><a href="https://github.com/chengmarc/pr-security-gate">Repository</a><a href="https://github.com/chengmarc/pr-security-gate/pulls?q=is%3Apr">Demo PRs</a></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="lanes" aria-label="The two checks on every pull request">
+    <div class="lane"><b>pr-agent · advisory</b><small>PR-Agent writes the description and a general review. Its check is never required, so a wrong opinion costs a comment, not a blocked merge.</small></div>
+    <div class="lane"><b>security-gate · required check</b><small>Blocks on gitleaks, Semgrep, or an AI security finding that passes evidence and verification checks. A model outage never blocks; a scanner that did not run does.</small></div>
+  </div>
+
+  <div class="layout">
+    <nav class="cases" aria-label="Demo cases">
+      <h2>Cases</h2>
+      <div id="case-list"><p class="muted" style="padding:12px;margin:0">Loading…</p></div>
+    </nav>
+    <section class="detail" id="detail" aria-live="polite"></section>
+  </div>
+</main>
+
+<footer><div class="wrap">Each case replays the trace that the <code>security-gate</code> workflow uploaded for that PR. Nothing here calls a model; the runs already happened and are linked. Use ↑ ↓ to move between cases.</div></footer>
+
+<script>
+const TRACE_DIR = "docs/traces/";
+const VERDICT_LABEL = { pass: "Passed", block: "Blocked", override: "Override" };
+let cases = [];
+let current = -1;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const badge = v => `<span class="badge ${v}">${VERDICT_LABEL[v] || esc(v)}</span>`;
+const step = (t, name) => t.steps.find(s => s.name === name) || {};
+const where = f => f.line == null ? `<code>${esc(f.path)}</code>` : `<code>${esc(f.path)}:${f.line}</code>${f.side === "-" ? " <span class=muted>(removed line)</span>" : ""}`;
+
+function box(num, dotClass, title, sub, ms, body) {
+  return `<li class="step"><span class="dot ${dotClass}">${num}</span><div class="box">
+    <div class="head"><b>${title}</b><span>${sub}</span><span class="ms">${ms != null ? ms + " ms" : ""}</span></div>
+    <div class="body">${body}</div></div></li>`;
+}
+
+function diffBlock(text) {
+  const lines = (text || "").split("\n").map(l => {
+    const cls = l.startsWith("diff --git") ? "file" : l.startsWith("@@") ? "hunk"
+      : l.startsWith("+") && !l.startsWith("+++") ? "add" : l.startsWith("-") && !l.startsWith("---") ? "del" : "";
+    return `<span class="${cls}">${esc(l) || " "}</span>`;
+  });
+  return `<details><summary>Show diff</summary><pre class="diff">${lines.join("")}</pre></details>`;
+}
+
+function findingsTable(rows, cols) {
+  if (!rows.length) return `<p class="muted">No findings.</p>`;
+  return `<table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>${
+    rows.map(r => `<tr>${cols.map(c => `<td>${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+
+function renderSteps(t) {
+  const d = step(t, "diff"), sc = step(t, "scanners"), ai = step(t, "ai_security"),
+        ov = step(t, "override"), dec = step(t, "decision"), reset = step(t, "reset_stale_override");
+  const out = [];
+
+  out.push(box(1, "", "Diff", `${(d.files || []).length} file(s), +${d.added ?? 0} −${d.removed ?? 0}`, d.ms,
+    `<p>${(d.files || []).map(f => `<code>${esc(f)}</code>`).join(", ") || "<span class=muted>no added lines</span>"}</p>${diffBlock(d.text)}`));
+
+  const scanHits = [...(sc.gitleaks || []), ...(sc.semgrep || [])];
+  const scanDot = (sc.errors || []).length || scanHits.length ? "block" : "pass";
+  out.push(box(2, scanDot, "Scanners", `gitleaks over commits ${esc(sc.range || "")}, Semgrep on added lines`, sc.ms,
+    findingsTable(scanHits, [["Scanner", f => esc(f.source)], ["Rule", f => `<code>${esc(f.rule)}</code>`],
+      ["Where", where], ["Evidence", f => `<code>${esc(f.evidence)}</code>`]]) +
+    ((sc.errors || []).length ? `<p><b>Did not complete (fails closed):</b></p><ul class="plain">${sc.errors.map(e => `<li><code>${esc(e)}</code></li>`).join("")}</ul>` : "") +
+    (sc.semgrep_preexisting_ignored ? `<p class="muted">${sc.semgrep_preexisting_ignored} pre-existing Semgrep match(es) outside this PR's lines ignored.</p>` : "")));
+
+  const attempts = Array.isArray(ai.attempts) ? ai.attempts : ai.attempts ? [ai.attempts] : [];
+  const chain = attempts.length ? `<ul class="chain">${attempts.map((a, i) =>
+    `${i ? '<li class="arrow">→</li>' : ""}<li class="${a.endsWith(": ok") ? "ok" : "fail"}">${esc(a)}</li>`).join("")}</ul>` : "";
+  const checks = ai.checks || [];
+  const aiBlocking = checks.some(c => c.outcome === "blocking");
+  const aiDot = ai.status === "unavailable" ? "warn" : aiBlocking ? "block" : "pass";
+  const aiSub = ai.status === "ok" ? `answered by ${esc(ai.model)}` : esc(ai.status || "not run");
+  const checkRows = checks.map(c => ({ ...c }));
+  out.push(box(3, aiDot, "AI security pass", aiSub, ai.ms,
+    `<p class="muted">Model fallback chain (free tier):</p>${chain}` +
+    (ai.status === "unavailable" ? `<p><b>All models failed.</b> The AI layer fails open: scanners still decided this PR.</p>` : "") +
+    (ai.status === "ok" ? `<p>${checks.length} candidate finding(s). Each must name a security category, quote a line that exists in the diff, give an attack path, and survive a second, independent verifier call.</p>` +
+      findingsTable(checkRows, [["Category", c => `<code>${esc(c.category)}</code>`], ["Evidence quoted by the model", c => `<code>${esc(c.evidence)}</code>`],
+        ["Outcome", c => c.outcome === "blocking" ? `<b style="color:var(--block)">blocking</b>` : esc(c.outcome || "")],
+        ["Verifier", c => esc(c.verifier_reason || "—")]]) : "")));
+
+  const ovBody = ov.override ? `<p>Owner <b>@${esc(ov.override.actor)}</b> added <code>security-ack</code> at ${esc(ov.override.at)}. The block is released and recorded on the PR.</p>`
+    : ov.ignored ? `<p>${esc(ov.ignored)}</p>` : `<p class="muted">No override on this PR.</p>`;
+  const resetNote = reset.reset ? `<p>New commits arrived, so an earlier override was removed.</p>` : "";
+  out.push(box(4, ov.override ? "warn" : "", "Owner override", "label counts only from a listed security owner", ov.ms, resetNote + ovBody));
+
+  const v = dec.verdict;
+  out.push(box(5, v === "pass" ? "pass" : v === "block" ? "block" : "warn", "Decision", "pure function, unit-tested", dec.ms,
+    `<p class="verdict ${v}">${{ pass: "✓ Merge allowed", block: "✕ Merge blocked", override: "◐ Merge allowed by owner override" }[v] || esc(v)}</p>` +
+    ((dec.reasons || []).length ? `<ul class="plain">${dec.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : "") +
+    ((dec.notices || []).length ? `<ul class="plain muted">${dec.notices.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : "") +
+    ((dec.advisory || []).length ? `<p class="muted">${dec.advisory.length} advisory AI note(s) posted to the PR without blocking.</p>` : "")));
+
+  return `<ol class="steps">${out.join("")}</ol>`;
+}
+
+function show(i) {
+  if (i < 0 || i >= cases.length) return;
+  current = i;
+  const c = cases[i], t = c.trace;
+  document.querySelectorAll(".cases button").forEach((b, j) => b.setAttribute("aria-current", j === i));
+  const v = step(t, "decision").verdict;
+  document.getElementById("detail").innerHTML = `
+    <h2>${esc(c.title)}</h2>
+    <div class="meta">${badge(v)} &nbsp;<a href="${esc(t.meta.url)}">PR #${t.meta.pr} on GitHub ↗</a>
+      · run at ${esc(t.meta.at)} · head <code>${esc((t.meta.head_sha || "").slice(0, 7))}</code></div>
+    <div class="shows"><b>What this case shows.</b> ${esc(c.shows)}</div>
+    ${renderSteps(t)}`;
+  if (location.hash !== "#" + c.id) history.replaceState(null, "", "#" + c.id);
+}
+
+async function load() {
+  const manifest = await (await fetch(TRACE_DIR + "cases.json")).json();
+  cases = await Promise.all(manifest.map(async c => ({ ...c, trace: await (await fetch(TRACE_DIR + c.trace)).json() })));
+  document.getElementById("case-list").innerHTML = cases.map((c, i) =>
+    `<button type="button" data-i="${i}"><span class="num">${i + 1}</span><span>${esc(c.short)}</span>${badge(step(c.trace, "decision").verdict)}</button>`).join("");
+  document.querySelectorAll(".cases button").forEach(b => b.addEventListener("click", () => show(+b.dataset.i)));
+  const fromHash = cases.findIndex(c => "#" + c.id === location.hash);
+  show(fromHash >= 0 ? fromHash : 0);
+}
+
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input, textarea")) return;
+  if (e.key === "ArrowDown") { e.preventDefault(); show(Math.min(current + 1, cases.length - 1)); }
+  if (e.key === "ArrowUp") { e.preventDefault(); show(Math.max(current - 1, 0)); }
+});
+load().catch(err => {
+  document.getElementById("case-list").innerHTML = `<p style="padding:12px;margin:0">Could not load traces: ${esc(err.message)}</p>`;
+});
+</script>
+</body>
+</html>

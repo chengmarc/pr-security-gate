@@ -1,0 +1,4 @@
+* text=auto eol=lf
+
+# Recorded gate runs, copied from the security-gate workflow's trace artifacts.
+docs/traces/*.json linguist-generated

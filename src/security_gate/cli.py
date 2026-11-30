@@ -59,7 +59,8 @@ def main(argv: list[str] | None = None) -> int:
         base = _merge_base(args.pr_dir, pr.base_sha, pr.head_sha)
         s["range"] = f"{base[:7]}..{pr.head_sha[:7]}"
         scan = scanners.scan(args.pr_dir, base, pr.head_sha, lines,
-                             args.base_dir / cfg["scanners"]["semgrep_rules"], s)
+                             args.base_dir / cfg["scanners"]["semgrep_rules"],
+                             args.base_dir / cfg["scanners"]["gitleaks_config"], s)
 
     with trace.step("ai_security") as s:
         key = os.environ.get(llm_cfg["api_key_env"], "")

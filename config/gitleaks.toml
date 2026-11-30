@@ -1,0 +1,10 @@
+# Passed to gitleaks with --config from the base branch. Without --config,
+# gitleaks loads .gitleaks.toml from the repository it scans, which here is the
+# pull request itself, so a PR could add one that allowlists everything.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Recorded demo runs quote the demo PRs' fake secrets by design."
+paths = ['''^docs/traces/[^/]+\.json$''']

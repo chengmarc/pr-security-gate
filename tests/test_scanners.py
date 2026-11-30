@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from security_gate.findings import Finding
-from security_gate.scanners import in_added_lines, parse_gitleaks
+from security_gate.scanners import gitleaks_command, in_added_lines, parse_gitleaks
 
 RULES = Path(__file__).resolve().parents[1] / "config" / "semgrep-rules.yml"
 
@@ -14,6 +14,13 @@ RULES = Path(__file__).resolve().parents[1] / "config" / "semgrep-rules.yml"
 def test_same_secret_seen_in_several_commits_is_reported_once():
     hit = {"RuleID": "generic-api-key", "File": "cfg.py", "StartLine": 4, "Description": "d", "Match": "REDACTED"}
     assert len(parse_gitleaks([hit, {**hit, "Commit": "other"}])) == 1
+
+
+def test_gitleaks_always_uses_the_trusted_config_not_one_from_the_pr():
+    # Without --config, gitleaks reads .gitleaks.toml from the scanned PR checkout;
+    # verified on 2026-11-30 that a PR-added `paths = [".*"]` silenced it completely.
+    cmd = gitleaks_command(Path("pr"), "a", "b", Path("base/config/gitleaks.toml"), Path("r.json"))
+    assert cmd[cmd.index("--config") + 1] == str(Path("base/config/gitleaks.toml").resolve())
 
 
 def _hit(start: int, end: int) -> tuple[Finding, int]:
