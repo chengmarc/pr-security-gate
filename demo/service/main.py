@@ -1,6 +1,9 @@
 """A toy course-enrollment API. It exists only so the demo pull requests have
 something realistic to change; the security gate never imports or runs it."""
 
+import subprocess
+from pathlib import Path
+
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
@@ -41,3 +44,15 @@ def enroll(course_id: int, user=Depends(current_user)):
     if db.enrolled_count(course_id) >= limit:
         raise HTTPException(status_code=409, detail="course is full")
     db.enroll(course_id, user[0])
+
+
+SYLLABUS = Path(__file__).with_name("materials") / "syllabus.pdf"
+
+
+@app.get("/syllabus/text")
+def syllabus_text(first_page: int = 1, user=Depends(current_user)):
+    out = subprocess.run(
+        ["pdftotext", "-f", str(first_page), str(SYLLABUS), "-"],
+        capture_output=True, text=True, timeout=10, check=True,
+    )
+    return {"text": out.stdout}
