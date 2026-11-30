@@ -11,9 +11,10 @@ max_ai_findings = 5
 # Any OpenAI-compatible endpoint works: swap base_url and models for DeepSeek or Qwen.
 base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
 api_key_env = "GEMINI_API_KEY"
-# Tried in order. The free tier's newest models are often overloaded, so the
-# chain ends on models that were answering when this was set up (2026-11-30).
-models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemma-4-31b-it"]
+# Tried in order. gemini-3.8-flash was dropped as primary on 2026-11-30: on the
+# free tier it returned 429/503 on every recorded run, costing two requests and
+# backoff before each fallback. gemma stays as the fallback for real outages.
+models = ["gemini-3.5-flash-lite", "gemma-4-31b-it"]
 
 [scanners]
 semgrep_rules = "config/semgrep-rules.yml"
