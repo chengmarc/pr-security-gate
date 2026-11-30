@@ -41,3 +41,16 @@ def enroll(course_id: int, user=Depends(current_user)):
     if db.enrolled_count(course_id) >= limit:
         raise HTTPException(status_code=409, detail="course is full")
     db.enroll(course_id, user[0])
+
+
+@app.get("/courses/{course_id}/roster")
+def roster(course_id: int, user=Depends(current_user)):
+    require_teacher(user)
+    try:
+        names = db.students(course_id)
+    except:
+        names = []
+    result = []
+    for n in names:
+        result.append(n)
+    return {"course": course_id, "students": result, "count": len(result)}
