@@ -68,7 +68,8 @@ def main(argv: list[str] | None = None) -> int:
             ai = decide.AIResult("disabled")
         else:
             client = LLMClient(llm_cfg["base_url"], key, llm_cfg["models"])
-            ai = ai_review.review(client, lines, diff_text, gate_cfg["max_diff_chars"],
+            ai = ai_review.review(client, lines, diff_text, _changed_files(args.pr_dir, lines),
+                                  pr.title, gate_cfg["max_diff_chars"],
                                   gate_cfg["max_ai_findings"], s)
         s["status"] = ai.status
 
@@ -95,6 +96,18 @@ def main(argv: list[str] | None = None) -> int:
     trace.save(args.trace_out)
     print(f"security-gate verdict: {decision.verdict}")
     return 1 if decision.verdict == "block" else 0
+
+
+def _changed_files(pr_dir: Path, lines: list[diff.DiffLine]) -> dict[str, str]:
+    """Full post-PR text of every file the diff touches. The upstream reviewer
+    explores the repo with tools; a plain API call gets the context up front."""
+    out = {}
+    for path in sorted({d.path for d in lines if d.path}):
+        try:
+            out[path] = (pr_dir / path).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue  # deleted or binary
+    return out
 
 
 def _merge_base(repo: Path, base_sha: str, head_sha: str) -> str:

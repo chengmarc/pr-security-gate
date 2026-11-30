@@ -179,10 +179,13 @@ function renderSteps(t) {
   out.push(box(3, aiDot, "AI security pass", aiSub, ai.ms,
     `<p class="muted">Model fallback chain (free tier):</p>${chain}` +
     (ai.status === "unavailable" ? `<p><b>All models failed.</b> The AI layer fails open: scanners still decided this PR.</p>` : "") +
-    (ai.status === "ok" ? `<p>${checks.length} candidate finding(s). Each must name a security category, quote a line that exists in the diff, give an attack path, and survive a second, independent verifier call.</p>` +
-      findingsTable(checkRows, [["Category", c => `<code>${esc(c.category)}</code>`], ["Evidence quoted by the model", c => `<code>${esc(c.evidence)}</code>`],
+    (ai.status === "ok" ? `<p>${checks.length} candidate finding(s). To block, each must name a security category, be MEDIUM or HIGH with finder confidence ≥ 0.8, quote a line that exists in the diff, give an exploit scenario, and be kept by an independent false-positive filter with a score ≥ 8/10.</p>` +
+      findingsTable(checkRows, [["Category", c => `<code>${esc(c.category)}</code>${c.severity ? ` <span class=muted>${esc(c.severity)}</span>` : ""}`],
+        ["Evidence quoted by the model", c => `<code>${esc(c.evidence)}</code>`],
+        ["Finder", c => c.confidence != null ? esc(c.confidence) : "—"],
+        ["Filter", c => c.verifier_score != null ? `${esc(c.verifier_score)}/10 ${c.verifier_keep ? "keep" : "exclude"}` : "—"],
         ["Outcome", c => c.outcome === "blocking" ? `<b style="color:var(--block)">blocking</b>` : esc(c.outcome || "")],
-        ["Verifier", c => esc(c.verifier_reason || "—")]]) : "")));
+        ["Filter's reason", c => esc(c.verifier_reason || "—")]]) : "")));
 
   const ovBody = ov.override ? `<p>Owner <b>@${esc(ov.override.actor)}</b> added <code>security-ack</code> at ${esc(ov.override.at)}. The block is released and recorded on the PR.</p>`
     : ov.ignored ? `<p>${esc(ov.ignored)}</p>` : `<p class="muted">No override on this PR.</p>`;
