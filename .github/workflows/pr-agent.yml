@@ -1,0 +1,34 @@
+name: pr-agent
+
+# Advisory only: PR-Agent writes the PR description and a review, and its check is
+# never required. publish_merge_recommendation_status stays off, because it would
+# turn the model's general verdict into a failing check, which is the one thing
+# the "AI review must not block merges" constraint rules out.
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review]
+  issue_comment:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  pr-agent:
+    if: ${{ github.event.sender.type != 'Bot' && (github.event_name == 'pull_request_target' || github.event.issue.pull_request) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: PR-Agent (pinned to a reviewed commit)
+        uses: the-pr-agent/pr-agent@c9ccb99c86bb0cc69be21f39451bc87798a36829
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GOOGLE_AI_STUDIO.GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          config.model: "gemini/gemini-3.8-flash"
+          config.fallback_models: '["gemini/gemini-3.5-flash-lite", "gemini/gemma-4-31b-it"]'
+          github_action_config.auto_describe: "true"
+          github_action_config.auto_review: "true"
+          github_action_config.auto_improve: "false"
+          pr_reviewer.require_security_review: "true"
+          pr_reviewer.publish_merge_recommendation_status: "false"

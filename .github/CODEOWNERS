@@ -1,0 +1,4 @@
+# Changes to the gate, its config or its workflows need a security owner's review.
+/src/security_gate/ @chengmarc
+/config/            @chengmarc
+/.github/           @chengmarc

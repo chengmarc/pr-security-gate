@@ -1,0 +1,17 @@
+[project]
+name = "security-gate"
+version = "0.1.0"
+description = "A merge gate that hard-blocks security issues while keeping AI review advisory."
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+demo = ["fastapi>=0.115"]
+
+[project.scripts]
+security-gate = "security_gate.cli:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

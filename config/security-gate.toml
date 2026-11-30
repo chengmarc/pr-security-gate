@@ -1,0 +1,19 @@
+# Read from the base branch only, so a pull request cannot edit its own gate
+# (for example by adding its author to security_owners).
+
+[gate]
+security_owners = ["chengmarc"]
+override_label = "security-ack"
+max_diff_chars = 60000
+max_ai_findings = 5
+
+[llm]
+# Any OpenAI-compatible endpoint works: swap base_url and models for DeepSeek or Qwen.
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+api_key_env = "GEMINI_API_KEY"
+# Tried in order. The free tier's newest models are often overloaded, so the
+# chain ends on models that were answering when this was set up (2026-11-30).
+models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemma-4-31b-it"]
+
+[scanners]
+semgrep_rules = "config/semgrep-rules.yml"

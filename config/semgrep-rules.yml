@@ -1,0 +1,55 @@
+# Small, high-precision rules: each one fires only on a pattern that is almost
+# never safe, because every hit here blocks a merge. metadata.category must be
+# one of the gate's security categories.
+rules:
+  - id: sql-built-from-string
+    languages: [python]
+    severity: ERROR
+    message: SQL text is built from a formatted string. Pass values as parameters (?) instead.
+    metadata:
+      category: injection
+    pattern-either:
+      - pattern: $CONN.execute(f"...", ...)
+      - pattern: $CONN.execute("..." + $X, ...)
+      - pattern: $CONN.execute("...".format(...), ...)
+      - pattern: $CONN.execute("..." % $X, ...)
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  $Q = f"..."
+                  ...
+              - pattern-inside: |
+                  $Q = "..." + $X
+                  ...
+              - pattern-inside: |
+                  $Q = "...".format(...)
+                  ...
+          - pattern: $CONN.execute($Q, ...)
+
+  - id: shell-true-subprocess
+    languages: [python]
+    severity: ERROR
+    message: subprocess call with shell=True. Pass an argument list without a shell.
+    metadata:
+      category: injection
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+
+  - id: pickle-load
+    languages: [python]
+    severity: ERROR
+    message: pickle can execute code while loading. Use JSON for data from outside the process.
+    metadata:
+      category: unsafe_deserialization
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+
+  - id: yaml-unsafe-load
+    languages: [python]
+    severity: ERROR
+    message: yaml.load without SafeLoader can construct arbitrary objects. Use yaml.safe_load.
+    metadata:
+      category: unsafe_deserialization
+    patterns:
+      - pattern: yaml.load(...)
+      - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
