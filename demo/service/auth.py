@@ -1,4 +1,4 @@
-from fastapi import Header, HTTPException
+from fastapi import Depends, Header, HTTPException
 
 # Demo-only identities. A real service would verify a signed session instead.
 USERS_BY_TOKEN = {
@@ -17,3 +17,8 @@ def current_user(x_demo_user: str = Header(...)) -> tuple[str, str]:
 def require_teacher(user: tuple[str, str]) -> None:
     if user[1] != "teacher":
         raise HTTPException(status_code=403, detail="teachers only")
+
+
+def teacher_only(user: tuple[str, str] = Depends(current_user)) -> tuple[str, str]:
+    require_teacher(user)
+    return user
