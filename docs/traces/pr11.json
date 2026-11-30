@@ -1,0 +1,110 @@
+{
+  "meta": {
+    "repo": "chengmarc/pr-security-gate",
+    "pr": 11,
+    "title": "Let students list their enrollments",
+    "url": "https://github.com/chengmarc/pr-security-gate/pull/11",
+    "head_sha": "639fa71b8c764e9910fa49d1f07435ab94ee05f5",
+    "event": "opened",
+    "at": "2026-11-30T12:44:30+00:00"
+  },
+  "steps": [
+    {
+      "name": "reset_stale_override",
+      "reset": false,
+      "ms": 0
+    },
+    {
+      "name": "diff",
+      "files": [
+        "demo/service/db.py",
+        "demo/service/main.py"
+      ],
+      "added": 15,
+      "removed": 0,
+      "text": "diff --git a/demo/service/db.py b/demo/service/db.py\nindex 8a84b53..63e689a 100644\n--- a/demo/service/db.py\n+++ b/demo/service/db.py\n@@ -73,3 +73,13 @@ def enroll(course_id: int, student: str) -> None:\n             \"INSERT OR IGNORE INTO enrollments (course_id, student) VALUES (?, ?)\",\n             (course_id, student),\n         )\n+\n+\n+def enrollments_of(student: str) -> list[dict]:\n+    with connect() as conn:\n+        rows = conn.execute(\n+            \"SELECT c.id, c.title FROM enrollments e JOIN courses c ON c.id = e.course_id\"\n+            \" WHERE e.student = ?\",\n+            (student,),\n+        )\n+        return [dict(row) for row in rows]\ndiff --git a/demo/service/main.py b/demo/service/main.py\nindex b80cdce..b5b4d02 100644\n--- a/demo/service/main.py\n+++ b/demo/service/main.py\n@@ -41,3 +41,8 @@ def enroll(course_id: int, user=Depends(current_user)):\n     if db.enrolled_count(course_id) >= limit:\n         raise HTTPException(status_code=409, detail=\"course is full\")\n     db.enroll(course_id, user[0])\n+\n+\n+@app.get(\"/students/{name}/enrollments\")\n+def student_enrollments(name: str, user=Depends(current_user)):\n+    return db.enrollments_of(name)\n",
+      "ms": 265
+    },
+    {
+      "name": "scanners",
+      "range": "423b584..639fa71",
+      "gitleaks": [],
+      "semgrep": [],
+      "semgrep_preexisting_ignored": 0,
+      "errors": [],
+      "ms": 2349
+    },
+    {
+      "name": "ai_security",
+      "diff_truncated": false,
+      "files_in_context": [
+        "demo/service/db.py",
+        "demo/service/main.py"
+      ],
+      "files_truncated": false,
+      "model": "gemini-3.5-flash-lite",
+      "attempts": [
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.5-flash-lite: ok"
+      ],
+      "candidates": [
+        {
+          "file": "demo/service/main.py",
+          "evidence": "def student_enrollments(name: str, user=Depends(current_user)):",
+          "category": "authz",
+          "severity": "HIGH",
+          "description": "Missing authorization check allowing any authenticated user to view arbitrary students' enrollments by changing the name path parameter.",
+          "exploit_scenario": "An authenticated student sends a GET request to /students/other_student/enrollments and successfully retrieves private enrollment data belonging to other users.",
+          "confidence": 0.95
+        }
+      ],
+      "checks": [
+        {
+          "category": "authz",
+          "severity": "HIGH",
+          "confidence": 0.95,
+          "evidence": "def student_enrollments(name: str, user=Depends(current_user)):",
+          "verifier_model": "gemini-3.5-flash-lite",
+          "verifier_score": 9.0,
+          "verifier_keep": true,
+          "verifier_reason": "The endpoint accepts a student name parameter but lacks any authorization check to verify that the authenticated user is permitted to view that student's private enrollments.",
+          "outcome": "blocking"
+        }
+      ],
+      "status": "ok",
+      "ms": 13968
+    },
+    {
+      "name": "override",
+      "override": null,
+      "ms": 314
+    },
+    {
+      "name": "decision",
+      "verdict": "block",
+      "reasons": [
+        "ai: authz in demo/service/main.py:47"
+      ],
+      "notices": [],
+      "blocking": [
+        {
+          "source": "ai",
+          "rule": "ai-security",
+          "category": "authz",
+          "path": "demo/service/main.py",
+          "line": 47,
+          "message": "Missing authorization check allowing any authenticated user to view arbitrary students' enrollments by changing the name path parameter.",
+          "evidence": "def student_enrollments(name: str, user=Depends(current_user)):",
+          "side": "+",
+          "attack_path": "An authenticated student sends a GET request to /students/other_student/enrollments and successfully retrieves private enrollment data belonging to other users.",
+          "verified": true,
+          "note": "filter kept it (9/10): The endpoint accepts a student name parameter but lacks any authorization check to verify that the authenticated user is permitted to view that student's private enrollments."
+        }
+      ],
+      "advisory": [],
+      "ms": 0
+    }
+  ],
+  "report": "🔴 **Security gate blocked this merge**\n\n### Blocking findings\n\n| Source | Category | Where | Why |\n|---|---|---|---|\n| ai | authz | `demo/service/main.py:47` | Missing authorization check allowing any authenticated user to view arbitrary students' enrollments by changing the name path parameter. Attack: An authenticated student sends a GET request to /students/other_student/en… |\n\nFalse positive? Fix the code, or a security owner (@chengmarc) can add the `security-ack` label. The override is recorded here and resets on new commits.\n\n<sub>Blocking comes only from scanners and verified AI security findings. General AI review (PR-Agent) is advisory and never blocks.</sub>"
+}

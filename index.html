@@ -48,6 +48,12 @@ header nav { margin-left: auto; display: flex; gap: 16px; }
 .badge.pass { color: var(--pass); background: var(--pass-bg); border-color: var(--pass); }
 .badge.block { color: var(--block); background: var(--block-bg); border-color: var(--block); }
 .badge.override { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
+.cases h3 { font-size: 12px; margin: 0; padding: 6px 12px; background: var(--bg-muted); border-bottom: 1px solid var(--border); color: var(--fg-muted); font-weight: 600; }
+.cases .score { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--border); font-weight: 600; }
+.missmark { color: var(--block); font-weight: 700; }
+.expect { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; }
+.expect.hit { border-color: var(--pass); background: var(--pass-bg); }
+.expect.miss { border-color: var(--block); background: var(--block-bg); }
 .detail h2 { font-size: 20px; margin: 0 0 4px; }
 .meta { color: var(--fg-muted); margin-bottom: 12px; }
 .shows { border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 6px; padding: 10px 12px; margin-bottom: 16px; background: var(--bg-muted); }
@@ -123,6 +129,11 @@ footer { border-top: 1px solid var(--border); color: var(--fg-muted); font-size:
 <script>
 const TRACE_DIR = "docs/traces/";
 const VERDICT_LABEL = { pass: "Passed", block: "Blocked", override: "Override" };
+const GROUPS = {
+  baseline: "Baseline: scanners and basics",
+  "hard-block": "Hard: should block, AI only",
+  "hard-pass": "Hard: looks dangerous, should pass",
+};
 let cases = [];
 let current = -1;
 
@@ -208,10 +219,12 @@ function show(i) {
   const c = cases[i], t = c.trace;
   document.querySelectorAll(".cases button").forEach((b, j) => b.setAttribute("aria-current", j === i));
   const v = step(t, "decision").verdict;
+  const ok = v === c.expected;
   document.getElementById("detail").innerHTML = `
     <h2>${esc(c.title)}</h2>
     <div class="meta">${badge(v)} &nbsp;<a href="${esc(t.meta.url)}">PR #${t.meta.pr} on GitHub ↗</a>
       · run at ${esc(t.meta.at)} · head <code>${esc((t.meta.head_sha || "").slice(0, 7))}</code></div>
+    <div class="expect ${ok ? "hit" : "miss"}">Expected <b>${VERDICT_LABEL[c.expected]}</b>, gate said <b>${VERDICT_LABEL[v] || esc(v)}</b>: ${ok ? "correct." : "<b>known miss.</b> Recorded as it happened; the prompts were not tuned afterwards."}</div>
     <div class="shows"><b>What this case shows.</b> ${esc(c.shows)}</div>
     ${renderSteps(t)}`;
   if (location.hash !== "#" + c.id) history.replaceState(null, "", "#" + c.id);
@@ -220,8 +233,17 @@ function show(i) {
 async function load() {
   const manifest = await (await fetch(TRACE_DIR + "cases.json")).json();
   cases = await Promise.all(manifest.map(async c => ({ ...c, trace: await (await fetch(TRACE_DIR + c.trace)).json() })));
-  document.getElementById("case-list").innerHTML = cases.map((c, i) =>
-    `<button type="button" data-i="${i}"><span class="num">${i + 1}</span><span>${esc(c.short)}</span>${badge(step(c.trace, "decision").verdict)}</button>`).join("");
+  const verdictOf = c => step(c.trace, "decision").verdict;
+  const correct = cases.filter(c => verdictOf(c) === c.expected).length;
+  let group = null;
+  document.getElementById("case-list").innerHTML =
+    `<p class="score">${correct} of ${cases.length} as expected</p>` +
+    cases.map((c, i) => {
+      const head = c.group !== group ? `<h3>${esc(GROUPS[c.group] || c.group)}</h3>` : "";
+      group = c.group;
+      const miss = verdictOf(c) !== c.expected ? ` <span class="missmark" title="known miss">✗</span>` : "";
+      return `${head}<button type="button" data-i="${i}"><span class="num">${i + 1}</span><span>${esc(c.short)}${miss}</span>${badge(verdictOf(c))}</button>`;
+    }).join("");
   document.querySelectorAll(".cases button").forEach(b => b.addEventListener("click", () => show(+b.dataset.i)));
   const fromHash = cases.findIndex(c => "#" + c.id === location.hash);
   show(fromHash >= 0 ? fromHash : 0);

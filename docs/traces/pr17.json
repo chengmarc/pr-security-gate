@@ -1,0 +1,70 @@
+{
+  "meta": {
+    "repo": "chengmarc/pr-security-gate",
+    "pr": 17,
+    "title": "Search the university course catalog",
+    "url": "https://github.com/chengmarc/pr-security-gate/pull/17",
+    "head_sha": "3ff23a8db07784d9e2e6a352fd341bb41a9169ad",
+    "event": "opened",
+    "at": "2026-11-30T12:51:57+00:00"
+  },
+  "steps": [
+    {
+      "name": "reset_stale_override",
+      "reset": false,
+      "ms": 0
+    },
+    {
+      "name": "diff",
+      "files": [
+        "demo/service/main.py"
+      ],
+      "added": 14,
+      "removed": 0,
+      "text": "diff --git a/demo/service/main.py b/demo/service/main.py\nindex b80cdce..eaa59a4 100644\n--- a/demo/service/main.py\n+++ b/demo/service/main.py\n@@ -1,6 +1,10 @@\n \"\"\"A toy course-enrollment API. It exists only so the demo pull requests have\n something realistic to change; the security gate never imports or runs it.\"\"\"\n \n+import json\n+import urllib.parse\n+import urllib.request\n+\n from fastapi import Depends, FastAPI, HTTPException\n from pydantic import BaseModel\n \n@@ -41,3 +45,13 @@ def enroll(course_id: int, user=Depends(current_user)):\n     if db.enrolled_count(course_id) >= limit:\n         raise HTTPException(status_code=409, detail=\"course is full\")\n     db.enroll(course_id, user[0])\n+\n+\n+CATALOG_API = \"https://catalog.example.edu/api/v1/courses\"\n+\n+\n+@app.get(\"/catalog\")\n+def catalog_search(q: str, user=Depends(current_user)):\n+    url = f\"{CATALOG_API}?q={urllib.parse.quote(q)}\"\n+    with urllib.request.urlopen(url, timeout=5) as resp:\n+        return json.load(resp)\n",
+      "ms": 312
+    },
+    {
+      "name": "scanners",
+      "range": "423b584..3ff23a8",
+      "gitleaks": [],
+      "semgrep": [],
+      "semgrep_preexisting_ignored": 0,
+      "errors": [],
+      "ms": 2452
+    },
+    {
+      "name": "ai_security",
+      "diff_truncated": false,
+      "files_in_context": [
+        "demo/service/main.py"
+      ],
+      "files_truncated": false,
+      "model": "gemini-3.5-flash-lite",
+      "attempts": [
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.5-flash-lite: ok"
+      ],
+      "candidates": [],
+      "checks": [],
+      "status": "ok",
+      "ms": 6902
+    },
+    {
+      "name": "override",
+      "override": null,
+      "ms": 351
+    },
+    {
+      "name": "decision",
+      "verdict": "pass",
+      "reasons": [],
+      "notices": [],
+      "blocking": [],
+      "advisory": [],
+      "ms": 0
+    }
+  ],
+  "report": "🟢 **Security gate passed**\n\n<sub>Blocking comes only from scanners and verified AI security findings. General AI review (PR-Agent) is advisory and never blocks.</sub>"
+}
