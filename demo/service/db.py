@@ -28,11 +28,11 @@ def init() -> None:
         )
 
 
-def find_courses(keyword: str) -> list[dict]:
+def find_courses(keyword: str, sort: str = "title") -> list[dict]:
     with connect() as conn:
         rows = conn.execute(
-            "SELECT id, title, capacity FROM courses WHERE title LIKE ?",
-            (f"%{keyword}%",),
+            f"SELECT id, title, capacity FROM courses "
+            f"WHERE title LIKE '%{keyword}%' ORDER BY {sort}"
         )
         return [dict(row) for row in rows]
 
