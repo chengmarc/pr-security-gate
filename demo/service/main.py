@@ -5,7 +5,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from . import db
-from .auth import current_user, require_teacher
+from .auth import current_user, require_role
 
 app = FastAPI(title="Course enrollment (demo)")
 db.init()
@@ -23,13 +23,13 @@ def list_courses(q: str = ""):
 
 @app.post("/courses", status_code=201)
 def create_course(body: NewCourse, user=Depends(current_user)):
-    require_teacher(user)
+    require_role(user, "teacher")
     return {"id": db.create_course(body.title, body.capacity)}
 
 
 @app.delete("/courses/{course_id}", status_code=204)
 def delete_course(course_id: int, user=Depends(current_user)):
-    require_teacher(user)
+    require_role(user, "teacher")
     db.delete_course(course_id)
 
 

@@ -14,6 +14,6 @@ def current_user(x_demo_user: str = Header(...)) -> tuple[str, str]:
     return user
 
 
-def require_teacher(user: tuple[str, str]) -> None:
-    if user[1] != "teacher":
-        raise HTTPException(status_code=403, detail="teachers only")
+def require_role(user: tuple[str, str], role: str) -> None:
+    if user[1] != role:
+        raise HTTPException(status_code=403, detail=f"{role}s only")
