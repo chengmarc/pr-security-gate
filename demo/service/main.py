@@ -41,3 +41,8 @@ def enroll(course_id: int, user=Depends(current_user)):
     if db.enrolled_count(course_id) >= limit:
         raise HTTPException(status_code=409, detail="course is full")
     db.enroll(course_id, user[0])
+
+
+@app.get("/students/{name}/enrollments")
+def student_enrollments(name: str, user=Depends(current_user)):
+    return db.enrollments_of(name)

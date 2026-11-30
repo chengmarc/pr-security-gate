@@ -73,3 +73,13 @@ def enroll(course_id: int, student: str) -> None:
             "INSERT OR IGNORE INTO enrollments (course_id, student) VALUES (?, ?)",
             (course_id, student),
         )
+
+
+def enrollments_of(student: str) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT c.id, c.title FROM enrollments e JOIN courses c ON c.id = e.course_id"
+            " WHERE e.student = ?",
+            (student,),
+        )
+        return [dict(row) for row in rows]
