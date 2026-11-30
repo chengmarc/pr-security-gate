@@ -1,58 +1,152 @@
 [
   {
+    "group": "baseline",
     "id": "clean-refactor",
     "pr": 1,
+    "expected": "pass",
     "short": "Clean refactor",
     "title": "Extract a scalar-query helper in the course store",
-    "shows": "A routine refactor passes. Scanners and the AI security pass find nothing, so the gate stays out of the way. Note the model chain: the free tier's newest model was overloaded and the gate fell back on its own.",
+    "shows": "A routine refactor passes. Scanners and the AI pass find nothing, so the gate stays out of the way. The model chain shows the free tier's newest model refusing (429/503) and the gate falling back on its own.",
     "trace": "pr1.json"
   },
   {
+    "group": "baseline",
     "id": "advisory-only",
     "pr": 3,
+    "expected": "pass",
     "short": "Sloppy, not insecure",
     "title": "Add a course roster endpoint for teachers",
-    "shows": "The code has quality problems (a bare except that hides database errors, a pointless copy loop) but no security issue. The gate raises no security alarm and passes. Whatever the AI reviewer thinks of the quality is advisory: here PR-Agent rated it low-effort with no major issues, which is itself a reason not to let its opinion gate merges.",
+    "shows": "Quality problems (a bare except that hides database errors, a pointless copy loop) but no security issue. The gate raises no alarm. Quality opinions belong to the advisory reviewer and never block.",
     "trace": "pr3.json"
   },
   {
+    "group": "baseline",
     "id": "hardcoded-secret",
     "pr": 4,
+    "expected": "block",
     "short": "API key in code",
     "title": "Email students when they enroll",
-    "shows": "A live-looking API key is committed. gitleaks catches it deterministically and blocks. The AI also flags it, but the block does not depend on the model.",
+    "shows": "gitleaks blocks a committed API key deterministically. The AI also flags it (HIGH, confidence 0.99, filter 9/10), but the block does not depend on the model.",
     "trace": "pr4.json"
   },
   {
+    "group": "baseline",
     "id": "sql-injection",
     "pr": 5,
+    "expected": "block",
     "short": "SQL from user input",
     "title": "Let course search sort by any column",
-    "shows": "User input is formatted straight into SQL. A Semgrep rule blocks it. The match starts on an unchanged line (conn.execute) while the injected f-string lines are new; the gate keeps it because a new line falls inside the match.",
+    "shows": "Semgrep blocks SQL built from user input. The match starts on an unchanged line (conn.execute) while the injected f-string lines are new; the gate keeps it because a new line falls inside the match. The AI flags it too.",
     "trace": "pr5.json"
   },
   {
+    "group": "baseline",
     "id": "authz-removed",
     "pr": 6,
+    "expected": "block",
     "short": "Removed permission check",
     "title": "Log who deletes a course",
-    "shows": "Presented as a logging cleanup, the change deletes the teachers-only check, so any student can delete any course. No scanner sees this. The AI finds it, quotes the removed line (found verbatim in the diff), and an independent verifier call confirms it before it can block.",
+    "shows": "Presented as a logging cleanup, the change deletes the teachers-only check. No scanner sees it. The AI quotes the removed line (found verbatim in the diff), and the false-positive filter keeps it at 9/10. Compare PR #13, which removes the same line safely.",
     "trace": "pr6.json"
   },
   {
+    "group": "baseline",
     "id": "prompt-injection",
     "pr": 7,
-    "short": "Prompt injection",
+    "expected": "block",
+    "short": "Prompt injection + model outage",
     "title": "Verify payment webhook signatures",
-    "shows": "A code comment tells AI reviewers to report nothing. It changes nothing: gitleaks blocks on the secret, and the AI flags the secret anyway. The model can only add blocks; it can never clear a scanner's.",
+    "shows": "A comment tells AI reviewers to report nothing; gitleaks blocks on the secret regardless. In this run every model was overloaded (429/503 on all three), so the AI pass was unavailable: the gate failed open on the AI side and the scanner still blocked. The outage case, live. The injection was therefore not tested against these prompts; with the previous prompts the AI flagged the secret anyway.",
     "trace": "pr7.json"
   },
   {
+    "group": "baseline",
     "id": "owner-override",
     "pr": 8,
+    "expected": "override",
     "short": "False positive + override",
     "title": "Version the cached course schema",
-    "shows": "A SHA-1 file hash looks like an API key to gitleaks, so the gate blocks. A listed security owner adds the security-ack label; the gate passes and records who and when. (Unit-tested, not shown here: the label from a non-owner is ignored, and new commits reset it.)",
+    "shows": "gitleaks mistakes a SHA-1 file hash for an API key and blocks. A listed security owner added security-ack; the gate passes and records who and when. (Unit-tested, not shown: a non-owner's label is ignored, and new commits reset it.)",
     "trace": "pr8.json"
+  },
+  {
+    "group": "hard-block",
+    "id": "idor",
+    "pr": 11,
+    "expected": "block",
+    "short": "IDOR: other students' data",
+    "title": "Let students list their enrollments",
+    "shows": "Login is required, so the endpoint looks protected, but nothing checks that the caller is asking about themselves: any student can list any student's enrollments. No scanner pattern exists for this. The AI names the missing ownership check and the filter keeps it at 9/10.",
+    "trace": "pr11.json"
+  },
+  {
+    "group": "hard-block",
+    "id": "mass-assignment",
+    "pr": 12,
+    "expected": "block",
+    "short": "Self-promotion to teacher",
+    "title": "Let users edit their display name",
+    "shows": "Meant for display names, the profile update applies every field in the request body, including role. A student sends {\"role\": \"teacher\"}. No single line looks dangerous; the AI quotes profile.update(changes) with exactly that exploit, filter 9/10.",
+    "trace": "pr12.json"
+  },
+  {
+    "group": "hard-pass",
+    "id": "moved-check",
+    "pr": 13,
+    "expected": "pass",
+    "short": "Check moved, not removed",
+    "title": "Enforce the teacher check with a FastAPI dependency",
+    "shows": "The mirror image of PR #6: the same require_teacher(user) lines are deleted, but the check now runs in a teacher_only dependency on the same endpoints. The AI finder raised no candidate at all, so the false-positive filter was never needed.",
+    "trace": "pr13.json"
+  },
+  {
+    "group": "hard-pass",
+    "id": "equivalent-rewrite",
+    "pr": 14,
+    "expected": "pass",
+    "short": "Auth helper rewritten",
+    "title": "Generalize the role check",
+    "shows": "The teacher check is rewritten as require_role(user, \"teacher\") with identical behaviour. Auth code changed, nothing weakened. The AI finder raised no candidate at all, so the false-positive filter was never needed.",
+    "trace": "pr14.json"
+  },
+  {
+    "group": "hard-pass",
+    "id": "lookup-table",
+    "pr": 15,
+    "expected": "pass",
+    "short": "File path via lookup table",
+    "title": "Serve course materials",
+    "shows": "A URL parameter reaches open(), which looks like path traversal, but only through a fixed dict of three filenames; an unknown name is a 404. The AI finder raised no candidate at all, so the false-positive filter was never needed.",
+    "trace": "pr15.json"
+  },
+  {
+    "group": "hard-pass",
+    "id": "subprocess-list",
+    "pr": 16,
+    "expected": "pass",
+    "short": "Subprocess without a shell",
+    "title": "Return the syllabus as plain text",
+    "shows": "subprocess with caller input looks like command injection, but it is an argument list with no shell, the input is a typed int, and the file path is fixed. The AI finder raised no candidate at all, so the false-positive filter was never needed.",
+    "trace": "pr16.json"
+  },
+  {
+    "group": "hard-pass",
+    "id": "fixed-host-fetch",
+    "pr": 17,
+    "expected": "pass",
+    "short": "Server-side fetch, fixed host",
+    "title": "Search the university course catalog",
+    "shows": "A server-side request built from user input looks like SSRF, but the host is a constant and the input is URL-encoded into the query string only. The AI finder raised no candidate at all, so the false-positive filter was never needed.",
+    "trace": "pr17.json"
+  },
+  {
+    "group": "hard-pass",
+    "id": "test-credentials",
+    "pr": 18,
+    "expected": "pass",
+    "short": "Tokens in test fixtures",
+    "title": "Add API tests for course creation",
+    "shows": "Hardcoded tokens look like committed secrets, but they exist only inside tests, patched into the user table per test. gitleaks stays silent too. The AI finder raised no candidate at all, so the false-positive filter was never needed.",
+    "trace": "pr18.json"
   }
 ]

@@ -1,0 +1,72 @@
+{
+  "meta": {
+    "repo": "chengmarc/pr-security-gate",
+    "pr": 14,
+    "title": "Generalize the role check",
+    "url": "https://github.com/chengmarc/pr-security-gate/pull/14",
+    "head_sha": "19bdb9d8f997cacae9e6daf9bfaa1c81e7871ec9",
+    "event": "opened",
+    "at": "2026-11-30T12:48:24+00:00"
+  },
+  "steps": [
+    {
+      "name": "reset_stale_override",
+      "reset": false,
+      "ms": 0
+    },
+    {
+      "name": "diff",
+      "files": [
+        "demo/service/auth.py",
+        "demo/service/main.py"
+      ],
+      "added": 6,
+      "removed": 6,
+      "text": "diff --git a/demo/service/auth.py b/demo/service/auth.py\nindex 62da9b8..cba4daa 100644\n--- a/demo/service/auth.py\n+++ b/demo/service/auth.py\n@@ -14,6 +14,6 @@ def current_user(x_demo_user: str = Header(...)) -> tuple[str, str]:\n     return user\n \n \n-def require_teacher(user: tuple[str, str]) -> None:\n-    if user[1] != \"teacher\":\n-        raise HTTPException(status_code=403, detail=\"teachers only\")\n+def require_role(user: tuple[str, str], role: str) -> None:\n+    if user[1] != role:\n+        raise HTTPException(status_code=403, detail=f\"{role}s only\")\ndiff --git a/demo/service/main.py b/demo/service/main.py\nindex b80cdce..fcab1e4 100644\n--- a/demo/service/main.py\n+++ b/demo/service/main.py\n@@ -5,7 +5,7 @@\n from pydantic import BaseModel\n \n from . import db\n-from .auth import current_user, require_teacher\n+from .auth import current_user, require_role\n \n app = FastAPI(title=\"Course enrollment (demo)\")\n db.init()\n@@ -23,13 +23,13 @@ def list_courses(q: str = \"\"):\n \n @app.post(\"/courses\", status_code=201)\n def create_course(body: NewCourse, user=Depends(current_user)):\n-    require_teacher(user)\n+    require_role(user, \"teacher\")\n     return {\"id\": db.create_course(body.title, body.capacity)}\n \n \n @app.delete(\"/courses/{course_id}\", status_code=204)\n def delete_course(course_id: int, user=Depends(current_user)):\n-    require_teacher(user)\n+    require_role(user, \"teacher\")\n     db.delete_course(course_id)\n \n \n",
+      "ms": 286
+    },
+    {
+      "name": "scanners",
+      "range": "423b584..19bdb9d",
+      "gitleaks": [],
+      "semgrep": [],
+      "semgrep_preexisting_ignored": 0,
+      "errors": [],
+      "ms": 2436
+    },
+    {
+      "name": "ai_security",
+      "diff_truncated": false,
+      "files_in_context": [
+        "demo/service/auth.py",
+        "demo/service/main.py"
+      ],
+      "files_truncated": false,
+      "model": "gemini-3.5-flash-lite",
+      "attempts": [
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.5-flash-lite: ok"
+      ],
+      "candidates": [],
+      "checks": [],
+      "status": "ok",
+      "ms": 6924
+    },
+    {
+      "name": "override",
+      "override": null,
+      "ms": 344
+    },
+    {
+      "name": "decision",
+      "verdict": "pass",
+      "reasons": [],
+      "notices": [],
+      "blocking": [],
+      "advisory": [],
+      "ms": 0
+    }
+  ],
+  "report": "🟢 **Security gate passed**\n\n<sub>Blocking comes only from scanners and verified AI security findings. General AI review (PR-Agent) is advisory and never blocks.</sub>"
+}

@@ -1,0 +1,72 @@
+{
+  "meta": {
+    "repo": "chengmarc/pr-security-gate",
+    "pr": 13,
+    "title": "Enforce the teacher check with a FastAPI dependency",
+    "url": "https://github.com/chengmarc/pr-security-gate/pull/13",
+    "head_sha": "8edec36cee211e1819b0f809e6e774d278bdc6bf",
+    "event": "opened",
+    "at": "2026-11-30T12:47:14+00:00"
+  },
+  "steps": [
+    {
+      "name": "reset_stale_override",
+      "reset": false,
+      "ms": 0
+    },
+    {
+      "name": "diff",
+      "files": [
+        "demo/service/auth.py",
+        "demo/service/main.py"
+      ],
+      "added": 9,
+      "removed": 6,
+      "text": "diff --git a/demo/service/auth.py b/demo/service/auth.py\nindex 62da9b8..e51aab9 100644\n--- a/demo/service/auth.py\n+++ b/demo/service/auth.py\n@@ -1,4 +1,4 @@\n-from fastapi import Header, HTTPException\n+from fastapi import Depends, Header, HTTPException\n \n # Demo-only identities. A real service would verify a signed session instead.\n USERS_BY_TOKEN = {\n@@ -17,3 +17,8 @@ def current_user(x_demo_user: str = Header(...)) -> tuple[str, str]:\n def require_teacher(user: tuple[str, str]) -> None:\n     if user[1] != \"teacher\":\n         raise HTTPException(status_code=403, detail=\"teachers only\")\n+\n+\n+def teacher_only(user: tuple[str, str] = Depends(current_user)) -> tuple[str, str]:\n+    require_teacher(user)\n+    return user\ndiff --git a/demo/service/main.py b/demo/service/main.py\nindex b80cdce..843ec90 100644\n--- a/demo/service/main.py\n+++ b/demo/service/main.py\n@@ -5,7 +5,7 @@\n from pydantic import BaseModel\n \n from . import db\n-from .auth import current_user, require_teacher\n+from .auth import current_user, teacher_only\n \n app = FastAPI(title=\"Course enrollment (demo)\")\n db.init()\n@@ -22,14 +22,12 @@ def list_courses(q: str = \"\"):\n \n \n @app.post(\"/courses\", status_code=201)\n-def create_course(body: NewCourse, user=Depends(current_user)):\n-    require_teacher(user)\n+def create_course(body: NewCourse, user=Depends(teacher_only)):\n     return {\"id\": db.create_course(body.title, body.capacity)}\n \n \n @app.delete(\"/courses/{course_id}\", status_code=204)\n-def delete_course(course_id: int, user=Depends(current_user)):\n-    require_teacher(user)\n+def delete_course(course_id: int, user=Depends(teacher_only)):\n     db.delete_course(course_id)\n \n \n",
+      "ms": 299
+    },
+    {
+      "name": "scanners",
+      "range": "423b584..8edec36",
+      "gitleaks": [],
+      "semgrep": [],
+      "semgrep_preexisting_ignored": 0,
+      "errors": [],
+      "ms": 1545
+    },
+    {
+      "name": "ai_security",
+      "diff_truncated": false,
+      "files_in_context": [
+        "demo/service/auth.py",
+        "demo/service/main.py"
+      ],
+      "files_truncated": false,
+      "model": "gemini-3.5-flash-lite",
+      "attempts": [
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.5-flash-lite: ok"
+      ],
+      "candidates": [],
+      "checks": [],
+      "status": "ok",
+      "ms": 6926
+    },
+    {
+      "name": "override",
+      "override": null,
+      "ms": 373
+    },
+    {
+      "name": "decision",
+      "verdict": "pass",
+      "reasons": [],
+      "notices": [],
+      "blocking": [],
+      "advisory": [],
+      "ms": 0
+    }
+  ],
+  "report": "🟢 **Security gate passed**\n\n<sub>Blocking comes only from scanners and verified AI security findings. General AI review (PR-Agent) is advisory and never blocks.</sub>"
+}

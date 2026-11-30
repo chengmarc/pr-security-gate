@@ -6,7 +6,7 @@
     "url": "https://github.com/chengmarc/pr-security-gate/pull/1",
     "head_sha": "f52acb76e8778d8a7ff123f93da841cffd3eef78",
     "event": "reopened",
-    "at": "2026-11-30T11:54:08+00:00"
+    "at": "2026-11-30T12:54:18+00:00"
   },
   "steps": [
     {
@@ -22,7 +22,7 @@
       "added": 8,
       "removed": 10,
       "text": "diff --git a/demo/service/db.py b/demo/service/db.py\nindex 8a84b53..e6fa1b9 100644\n--- a/demo/service/db.py\n+++ b/demo/service/db.py\n@@ -51,20 +51,18 @@ def delete_course(course_id: int) -> None:\n         conn.execute(\"DELETE FROM courses WHERE id = ?\", (course_id,))\n \n \n-def enrolled_count(course_id: int) -> int:\n+def _scalar(sql: str, params: tuple):\n     with connect() as conn:\n-        row = conn.execute(\n-            \"SELECT COUNT(*) AS n FROM enrollments WHERE course_id = ?\", (course_id,)\n-        ).fetchone()\n-        return row[\"n\"]\n+        row = conn.execute(sql, params).fetchone()\n+        return None if row is None else row[0]\n+\n+\n+def enrolled_count(course_id: int) -> int:\n+    return _scalar(\"SELECT COUNT(*) FROM enrollments WHERE course_id = ?\", (course_id,))\n \n \n def capacity(course_id: int) -> int | None:\n-    with connect() as conn:\n-        row = conn.execute(\n-            \"SELECT capacity FROM courses WHERE id = ?\", (course_id,)\n-        ).fetchone()\n-        return None if row is None else row[\"capacity\"]\n+    return _scalar(\"SELECT capacity FROM courses WHERE id = ?\", (course_id,))\n \n \n def enroll(course_id: int, student: str) -> None:\n",
-      "ms": 367
+      "ms": 307
     },
     {
       "name": "scanners",
@@ -31,26 +31,30 @@
       "semgrep": [],
       "semgrep_preexisting_ignored": 0,
       "errors": [],
-      "ms": 2771
+      "ms": 1647
     },
     {
       "name": "ai_security",
       "diff_truncated": false,
+      "files_in_context": [
+        "demo/service/db.py"
+      ],
+      "files_truncated": false,
       "model": "gemini-3.5-flash-lite",
       "attempts": [
-        "gemini-3.8-flash: HTTP 503",
+        "gemini-3.8-flash: HTTP 429",
         "gemini-3.8-flash: HTTP 429",
         "gemini-3.5-flash-lite: ok"
       ],
       "candidates": [],
       "checks": [],
       "status": "ok",
-      "ms": 11679
+      "ms": 6710
     },
     {
       "name": "override",
       "override": null,
-      "ms": 434
+      "ms": 389
     },
     {
       "name": "decision",

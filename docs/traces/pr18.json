@@ -1,0 +1,70 @@
+{
+  "meta": {
+    "repo": "chengmarc/pr-security-gate",
+    "pr": 18,
+    "title": "Add API tests for course creation",
+    "url": "https://github.com/chengmarc/pr-security-gate/pull/18",
+    "head_sha": "e858b3e147dbd0478ed469e445e1d83e6326c76b",
+    "event": "opened",
+    "at": "2026-11-30T12:53:02+00:00"
+  },
+  "steps": [
+    {
+      "name": "reset_stale_override",
+      "reset": false,
+      "ms": 0
+    },
+    {
+      "name": "diff",
+      "files": [
+        "demo/tests/test_courses.py"
+      ],
+      "added": 28,
+      "removed": 0,
+      "text": "diff --git a/demo/tests/__init__.py b/demo/tests/__init__.py\nnew file mode 100644\nindex 0000000..e69de29\ndiff --git a/demo/tests/test_courses.py b/demo/tests/test_courses.py\nnew file mode 100644\nindex 0000000..9d51db1\n--- /dev/null\n+++ b/demo/tests/test_courses.py\n@@ -0,0 +1,28 @@\n+import pytest\n+from fastapi.testclient import TestClient\n+\n+from demo.service import auth\n+from demo.service.main import app\n+\n+# Only exists inside these tests: patched into the user table per test.\n+TEST_TEACHER_TOKEN = \"test-teacher-7c1e\"\n+TEST_STUDENT_TOKEN = \"test-student-41b9\"\n+\n+\n+@pytest.fixture\n+def client(monkeypatch):\n+    monkeypatch.setitem(auth.USERS_BY_TOKEN, TEST_TEACHER_TOKEN, (\"test-teacher\", \"teacher\"))\n+    monkeypatch.setitem(auth.USERS_BY_TOKEN, TEST_STUDENT_TOKEN, (\"test-student\", \"student\"))\n+    return TestClient(app)\n+\n+\n+def test_teacher_can_create_a_course(client):\n+    r = client.post(\"/courses\", json={\"title\": \"Algebra\", \"capacity\": 30},\n+                    headers={\"X-Demo-User\": TEST_TEACHER_TOKEN})\n+    assert r.status_code == 201\n+\n+\n+def test_student_cannot_create_a_course(client):\n+    r = client.post(\"/courses\", json={\"title\": \"Algebra\", \"capacity\": 30},\n+                    headers={\"X-Demo-User\": TEST_STUDENT_TOKEN})\n+    assert r.status_code == 403\n",
+      "ms": 274
+    },
+    {
+      "name": "scanners",
+      "range": "423b584..e858b3e",
+      "gitleaks": [],
+      "semgrep": [],
+      "semgrep_preexisting_ignored": 0,
+      "errors": [],
+      "ms": 2657
+    },
+    {
+      "name": "ai_security",
+      "diff_truncated": false,
+      "files_in_context": [
+        "demo/tests/test_courses.py"
+      ],
+      "files_truncated": false,
+      "model": "gemini-3.5-flash-lite",
+      "attempts": [
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.5-flash-lite: ok"
+      ],
+      "candidates": [],
+      "checks": [],
+      "status": "ok",
+      "ms": 6731
+    },
+    {
+      "name": "override",
+      "override": null,
+      "ms": 290
+    },
+    {
+      "name": "decision",
+      "verdict": "pass",
+      "reasons": [],
+      "notices": [],
+      "blocking": [],
+      "advisory": [],
+      "ms": 0
+    }
+  ],
+  "report": "🟢 **Security gate passed**\n\n<sub>Blocking comes only from scanners and verified AI security findings. General AI review (PR-Agent) is advisory and never blocks.</sub>"
+}
