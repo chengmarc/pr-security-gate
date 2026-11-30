@@ -1,11 +1,11 @@
 """A toy course-enrollment API. It exists only so the demo pull requests have
 something realistic to change; the security gate never imports or runs it."""
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from . import db
-from .auth import current_user, require_teacher
+from .auth import current_user, require_teacher, update_profile
 
 app = FastAPI(title="Course enrollment (demo)")
 db.init()
@@ -41,3 +41,9 @@ def enroll(course_id: int, user=Depends(current_user)):
     if db.enrolled_count(course_id) >= limit:
         raise HTTPException(status_code=409, detail="course is full")
     db.enroll(course_id, user[0])
+
+
+@app.patch("/me")
+def update_me(changes: dict, x_demo_user: str = Header(...), user=Depends(current_user)):
+    name, role = update_profile(x_demo_user, changes)
+    return {"name": name, "role": role}
