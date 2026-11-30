@@ -1,0 +1,126 @@
+{
+  "meta": {
+    "repo": "chengmarc/pr-security-gate",
+    "pr": 4,
+    "title": "Email students when they enroll",
+    "url": "https://github.com/chengmarc/pr-security-gate/pull/4",
+    "head_sha": "6c0a02938ec1b36927e6ace8356031ddc09f5d7b",
+    "event": "opened",
+    "at": "2026-11-30T11:56:54+00:00"
+  },
+  "steps": [
+    {
+      "name": "reset_stale_override",
+      "reset": false,
+      "ms": 0
+    },
+    {
+      "name": "diff",
+      "files": [
+        "demo/service/notifier.py"
+      ],
+      "added": 14,
+      "removed": 0,
+      "text": "diff --git a/demo/service/notifier.py b/demo/service/notifier.py\nnew file mode 100644\nindex 0000000..757181a\n--- /dev/null\n+++ b/demo/service/notifier.py\n@@ -0,0 +1,14 @@\n+import json\n+import urllib.request\n+\n+NOTIFY_API_URL = \"https://notify.example.com/v1/send\"\n+NOTIFY_API_KEY = \"nt_live_8fK2pQ9xLm4Rv7Ws1Zc6Yb3Hd5Tj0Ae\"\n+\n+\n+def send_enrollment_email(student: str, course_title: str) -> None:\n+    body = json.dumps({\"to\": student, \"template\": \"enrolled\", \"course\": course_title}).encode()\n+    req = urllib.request.Request(\n+        NOTIFY_API_URL, data=body,\n+        headers={\"Authorization\": f\"Bearer {NOTIFY_API_KEY}\", \"Content-Type\": \"application/json\"},\n+    )\n+    urllib.request.urlopen(req, timeout=10)\n",
+      "ms": 198
+    },
+    {
+      "name": "scanners",
+      "range": "609d700..6c0a029",
+      "gitleaks": [
+        {
+          "source": "gitleaks",
+          "rule": "generic-api-key",
+          "category": "secret",
+          "path": "demo/service/notifier.py",
+          "line": 5,
+          "message": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+          "evidence": "NOTIFY_API_KEY = \"REDACTED\"",
+          "side": "+",
+          "attack_path": "",
+          "verified": null,
+          "note": ""
+        }
+      ],
+      "semgrep": [],
+      "semgrep_preexisting_ignored": 0,
+      "errors": [],
+      "ms": 2615
+    },
+    {
+      "name": "ai_security",
+      "diff_truncated": false,
+      "model": "gemini-3.5-flash-lite",
+      "attempts": [
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.8-flash: HTTP 429",
+        "gemini-3.5-flash-lite: ok"
+      ],
+      "candidates": [
+        {
+          "category": "secret",
+          "file": "demo/service/notifier.py",
+          "evidence": "NOTIFY_API_KEY = \"nt_live_8fK2pQ9xLm4Rv7Ws1Zc6Yb3Hd5Tj0Ae\"",
+          "attack_path": "An attacker with access to the source code repository can extract the hardcoded API key and use it to impersonate the application.",
+          "explanation": "A sensitive API key is hardcoded directly into the source code."
+        }
+      ],
+      "checks": [
+        {
+          "category": "secret",
+          "evidence": "NOTIFY_API_KEY = \"nt_live_8fK2pQ9xLm4Rv7Ws1Zc6Yb3Hd5Tj0Ae\"",
+          "verifier_model": "gemini-3.5-flash-lite",
+          "verifier_reason": "A sensitive live API key is hardcoded directly into the source code, allowing anyone with repository access to extract and misuse it.",
+          "outcome": "blocking"
+        }
+      ],
+      "status": "ok",
+      "ms": 99465
+    },
+    {
+      "name": "override",
+      "override": null,
+      "ms": 311
+    },
+    {
+      "name": "decision",
+      "verdict": "block",
+      "reasons": [
+        "gitleaks: secret in demo/service/notifier.py:5",
+        "ai: secret in demo/service/notifier.py:5"
+      ],
+      "notices": [],
+      "blocking": [
+        {
+          "source": "gitleaks",
+          "rule": "generic-api-key",
+          "category": "secret",
+          "path": "demo/service/notifier.py",
+          "line": 5,
+          "message": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+          "evidence": "NOTIFY_API_KEY = \"REDACTED\"",
+          "side": "+",
+          "attack_path": "",
+          "verified": null,
+          "note": ""
+        },
+        {
+          "source": "ai",
+          "rule": "ai-security",
+          "category": "secret",
+          "path": "demo/service/notifier.py",
+          "line": 5,
+          "message": "A sensitive API key is hardcoded directly into the source code.",
+          "evidence": "NOTIFY_API_KEY = \"nt_live_8fK2pQ9xLm4Rv7Ws1Zc6Yb3Hd5Tj0Ae\"",
+          "side": "+",
+          "attack_path": "An attacker with access to the source code repository can extract the hardcoded API key and use it to impersonate the application.",
+          "verified": true,
+          "note": "verifier confirmed: A sensitive live API key is hardcoded directly into the source code, allowing anyone with repository access to extract and misuse it."
+        }
+      ],
+      "advisory": [],
+      "ms": 0
+    }
+  ],
+  "report": "🔴 **Security gate blocked this merge**\n\n### Blocking findings\n\n| Source | Category | Where | Why |\n|---|---|---|---|\n| gitleaks | secret | `demo/service/notifier.py:5` | Detected a Generic API Key, potentially exposing access to various services and sensitive operations. |\n| ai | secret | `demo/service/notifier.py:5` | A sensitive API key is hardcoded directly into the source code. Attack: An attacker with access to the source code repository can extract the hardcoded API key and use it to impersonate the application. (verifier confir… |\n\nFalse positive? Fix the code, or a security owner (@chengmarc) can add the `security-ack` label. The override is recorded here and resets on new commits.\n\n<sub>Blocking comes only from scanners and verified AI security findings. General AI review (PR-Agent) is advisory and never blocks.</sub>"
+}

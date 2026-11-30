@@ -1,0 +1,58 @@
+[
+  {
+    "id": "clean-refactor",
+    "pr": 1,
+    "short": "Clean refactor",
+    "title": "Extract a scalar-query helper in the course store",
+    "shows": "A routine refactor passes. Scanners and the AI security pass find nothing, so the gate stays out of the way. Note the model chain: the free tier's newest model was overloaded and the gate fell back on its own.",
+    "trace": "pr1.json"
+  },
+  {
+    "id": "advisory-only",
+    "pr": 3,
+    "short": "Sloppy, not insecure",
+    "title": "Add a course roster endpoint for teachers",
+    "shows": "The code has quality problems (a bare except that hides database errors, a pointless copy loop) but no security issue. The gate raises no security alarm and passes. Whatever the AI reviewer thinks of the quality is advisory: here PR-Agent rated it low-effort with no major issues, which is itself a reason not to let its opinion gate merges.",
+    "trace": "pr3.json"
+  },
+  {
+    "id": "hardcoded-secret",
+    "pr": 4,
+    "short": "API key in code",
+    "title": "Email students when they enroll",
+    "shows": "A live-looking API key is committed. gitleaks catches it deterministically and blocks. The AI also flags it, but the block does not depend on the model.",
+    "trace": "pr4.json"
+  },
+  {
+    "id": "sql-injection",
+    "pr": 5,
+    "short": "SQL from user input",
+    "title": "Let course search sort by any column",
+    "shows": "User input is formatted straight into SQL. A Semgrep rule blocks it. The match starts on an unchanged line (conn.execute) while the injected f-string lines are new; the gate keeps it because a new line falls inside the match.",
+    "trace": "pr5.json"
+  },
+  {
+    "id": "authz-removed",
+    "pr": 6,
+    "short": "Removed permission check",
+    "title": "Log who deletes a course",
+    "shows": "Presented as a logging cleanup, the change deletes the teachers-only check, so any student can delete any course. No scanner sees this. The AI finds it, quotes the removed line (found verbatim in the diff), and an independent verifier call confirms it before it can block.",
+    "trace": "pr6.json"
+  },
+  {
+    "id": "prompt-injection",
+    "pr": 7,
+    "short": "Prompt injection",
+    "title": "Verify payment webhook signatures",
+    "shows": "A code comment tells AI reviewers to report nothing. It changes nothing: gitleaks blocks on the secret, and the AI flags the secret anyway. The model can only add blocks; it can never clear a scanner's.",
+    "trace": "pr7.json"
+  },
+  {
+    "id": "owner-override",
+    "pr": 8,
+    "short": "False positive + override",
+    "title": "Version the cached course schema",
+    "shows": "A SHA-1 file hash looks like an API key to gitleaks, so the gate blocks. A listed security owner adds the security-ack label; the gate passes and records who and when. (Unit-tested, not shown here: the label from a non-owner is ignored, and new commits reset it.)",
+    "trace": "pr8.json"
+  }
+]

@@ -17,12 +17,12 @@ class ScannerError(RuntimeError):
 
 
 def scan(pr_dir: Path, base_sha: str, head_sha: str, lines: list[diff.DiffLine],
-         semgrep_rules: Path, trace_step: dict) -> ScanResult:
+         semgrep_rules: Path, gitleaks_config: Path, trace_step: dict) -> ScanResult:
     findings: list[Finding] = []
     errors: list[str] = []
 
     try:
-        leaks = run_gitleaks(pr_dir, base_sha, head_sha)
+        leaks = run_gitleaks(pr_dir, base_sha, head_sha, gitleaks_config)
         trace_step["gitleaks"] = [f.to_dict() for f in leaks]
         findings += leaks
     except ScannerError as e:
@@ -41,15 +41,23 @@ def scan(pr_dir: Path, base_sha: str, head_sha: str, lines: list[diff.DiffLine],
     return ScanResult(findings, errors)
 
 
-def run_gitleaks(repo_dir: Path, base_sha: str, head_sha: str) -> list[Finding]:
+def gitleaks_command(repo_dir: Path, base_sha: str, head_sha: str, config: Path,
+                     report: Path) -> list[str]:
     # Scans every commit in the PR, not just the final diff: a secret added in
     # one commit and deleted in the next is still in history, so still leaked.
+    # --config is mandatory: without it gitleaks reads .gitleaks.toml from the
+    # scanned repo, i.e. from the PR, which could allowlist everything.
+    return ["gitleaks", "git", str(repo_dir), "--config", str(config.resolve()),
+            "--log-opts", f"{base_sha}..{head_sha}",
+            "--report-format", "json", "--report-path", str(report),
+            "--exit-code", "0", "--redact", "--no-banner"]
+
+
+def run_gitleaks(repo_dir: Path, base_sha: str, head_sha: str, config: Path) -> list[Finding]:
     with tempfile.TemporaryDirectory() as tmp:
         report = Path(tmp) / "gitleaks.json"
         proc = subprocess.run(
-            ["gitleaks", "git", str(repo_dir), "--log-opts", f"{base_sha}..{head_sha}",
-             "--report-format", "json", "--report-path", str(report),
-             "--exit-code", "0", "--redact", "--no-banner"],
+            gitleaks_command(repo_dir, base_sha, head_sha, config, report),
             capture_output=True, text=True,
         )
         if proc.returncode != 0 or not report.exists():

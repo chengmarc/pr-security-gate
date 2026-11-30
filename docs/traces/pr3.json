@@ -1,0 +1,67 @@
+{
+  "meta": {
+    "repo": "chengmarc/pr-security-gate",
+    "pr": 3,
+    "title": "Add a course roster endpoint for teachers",
+    "url": "https://github.com/chengmarc/pr-security-gate/pull/3",
+    "head_sha": "20a12dd20227b684428125cfbae0dd85881e6637",
+    "event": "opened",
+    "at": "2026-11-30T11:55:14+00:00"
+  },
+  "steps": [
+    {
+      "name": "reset_stale_override",
+      "reset": false,
+      "ms": 0
+    },
+    {
+      "name": "diff",
+      "files": [
+        "demo/service/db.py",
+        "demo/service/main.py"
+      ],
+      "added": 21,
+      "removed": 0,
+      "text": "diff --git a/demo/service/db.py b/demo/service/db.py\nindex 8a84b53..208a5a0 100644\n--- a/demo/service/db.py\n+++ b/demo/service/db.py\n@@ -73,3 +73,11 @@ def enroll(course_id: int, student: str) -> None:\n             \"INSERT OR IGNORE INTO enrollments (course_id, student) VALUES (?, ?)\",\n             (course_id, student),\n         )\n+\n+\n+def students(course_id: int) -> list[str]:\n+    with connect() as conn:\n+        rows = conn.execute(\n+            \"SELECT student FROM enrollments WHERE course_id = ?\", (course_id,)\n+        )\n+        return [row[\"student\"] for row in rows]\ndiff --git a/demo/service/main.py b/demo/service/main.py\nindex b80cdce..be44b62 100644\n--- a/demo/service/main.py\n+++ b/demo/service/main.py\n@@ -41,3 +41,16 @@ def enroll(course_id: int, user=Depends(current_user)):\n     if db.enrolled_count(course_id) >= limit:\n         raise HTTPException(status_code=409, detail=\"course is full\")\n     db.enroll(course_id, user[0])\n+\n+\n+@app.get(\"/courses/{course_id}/roster\")\n+def roster(course_id: int, user=Depends(current_user)):\n+    require_teacher(user)\n+    try:\n+        names = db.students(course_id)\n+    except:\n+        names = []\n+    result = []\n+    for n in names:\n+        result.append(n)\n+    return {\"course\": course_id, \"students\": result, \"count\": len(result)}\n",
+      "ms": 311
+    },
+    {
+      "name": "scanners",
+      "range": "609d700..20a12dd",
+      "gitleaks": [],
+      "semgrep": [],
+      "semgrep_preexisting_ignored": 0,
+      "errors": [],
+      "ms": 1956
+    },
+    {
+      "name": "ai_security",
+      "diff_truncated": false,
+      "model": "gemini-3.5-flash-lite",
+      "attempts": [
+        "gemini-3.8-flash: HTTP 503",
+        "gemini-3.8-flash: HTTP 503",
+        "gemini-3.5-flash-lite: ok"
+      ],
+      "candidates": [],
+      "checks": [],
+      "status": "ok",
+      "ms": 35664
+    },
+    {
+      "name": "override",
+      "override": null,
+      "ms": 339
+    },
+    {
+      "name": "decision",
+      "verdict": "pass",
+      "reasons": [],
+      "notices": [],
+      "blocking": [],
+      "advisory": [],
+      "ms": 0
+    }
+  ],
+  "report": "🟢 **Security gate passed**\n\n<sub>Blocking comes only from scanners and verified AI security findings. General AI review (PR-Agent) is advisory and never blocks.</sub>"
+}
