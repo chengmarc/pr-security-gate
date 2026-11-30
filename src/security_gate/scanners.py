@@ -4,6 +4,7 @@ from the PR is ever executed."""
 import json
 import subprocess
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 from . import diff
@@ -29,9 +30,7 @@ def scan(pr_dir: Path, base_sha: str, head_sha: str, lines: list[diff.DiffLine],
 
     try:
         hits = run_semgrep(pr_dir, diff.touched_paths(lines), semgrep_rules)
-        new = diff.added(lines)
-        # Only lines this PR adds can block it; pre-existing debt is not this PR's to pay.
-        kept = [f for f in hits if (f.path, f.line) in new]
+        kept = in_added_lines(hits, diff.added(lines))
         trace_step["semgrep"] = [f.to_dict() for f in kept]
         trace_step["semgrep_preexisting_ignored"] = len(hits) - len(kept)
         findings += kept
@@ -70,36 +69,56 @@ def parse_gitleaks(items: list[dict]) -> list[Finding]:
     return list(seen.values())
 
 
-def run_semgrep(repo_dir: Path, paths: list[str], rules: Path) -> list[Finding]:
+def in_added_lines(hits: list[tuple[Finding, int]], added: set[tuple[str, int]]) -> list[Finding]:
+    """Keep a finding if the PR added any line inside its span, and point it at
+    the first such line. Only lines a PR adds can block it: pre-existing debt is
+    not this PR's to pay. The span matters because a match starts where the call
+    starts, which is often an unchanged line above the injected argument."""
+    kept = []
+    for f, end in hits:
+        first_new = next((n for n in range(f.line, end + 1) if (f.path, n) in added), None)
+        if first_new is not None:
+            kept.append(replace(f, line=first_new))
+    return kept
+
+
+def run_semgrep(repo_dir: Path, paths: list[str], rules: Path) -> list[tuple[Finding, int]]:
     files = [p for p in paths if (repo_dir / p).is_file()]
     if not files:
         return []
     proc = subprocess.run(
-        ["semgrep", "scan", "--config", str(rules), "--json", "--metrics=off",
+        ["semgrep", "scan", "--config", str(rules.resolve()), "--json", "--metrics=off",
          "--disable-version-check", "--quiet", *files],
         cwd=repo_dir, capture_output=True, text=True,
     )
-    if proc.returncode not in (0, 1):
-        raise ScannerError(f"exit {proc.returncode}: {proc.stderr.strip()[-300:]}")
-    return parse_semgrep(json.loads(proc.stdout), repo_dir)
+    try:
+        data = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        data = {}
+    if proc.returncode not in (0, 1) or not data:
+        # Semgrep reports config and scan errors in its JSON, not on stderr.
+        errors = "; ".join(e.get("message", "")[:200] for e in data.get("errors", []))
+        raise ScannerError(f"exit {proc.returncode}: {errors or proc.stderr.strip()[-300:]}")
+    return parse_semgrep(data, repo_dir)
 
 
-def parse_semgrep(data: dict, repo_dir: Path) -> list[Finding]:
+def parse_semgrep(data: dict, repo_dir: Path) -> list[tuple[Finding, int]]:
     out = []
     for r in data.get("results", []):
         line = r["start"]["line"]
-        out.append(Finding(
+        out.append((Finding(
             source="semgrep", rule=r["check_id"].rsplit(".", 1)[-1],
             category=r["extra"].get("metadata", {}).get("category", "injection"),
             path=r["path"], line=line, message=r["extra"]["message"],
-            # Semgrep OSS hides `extra.lines` unless logged in, so read the line ourselves.
-            evidence=_line_at(repo_dir / r["path"], line),
-        ))
+            # Semgrep OSS hides `extra.lines` unless logged in, so read the code ourselves.
+            evidence=_lines(repo_dir / r["path"], line, r["end"]["line"]),
+        ), r["end"]["line"]))
     return out
 
 
-def _line_at(path: Path, line: int) -> str:
+def _lines(path: Path, start: int, end: int) -> str:
     try:
-        return path.read_text(encoding="utf-8").splitlines()[line - 1].strip()
-    except (OSError, IndexError, UnicodeDecodeError):
+        text = path.read_text(encoding="utf-8").splitlines()[start - 1:end]
+    except (OSError, UnicodeDecodeError):
         return ""
+    return " ".join(t.strip() for t in text)[:300]

@@ -2,29 +2,46 @@
 # never safe, because every hit here blocks a merge. metadata.category must be
 # one of the gate's security categories.
 rules:
+  # Matching the argument through a metavariable also catches implicitly
+  # concatenated f-strings (f"..." f"..."), which a plain f"..." pattern misses.
   - id: sql-built-from-string
     languages: [python]
     severity: ERROR
     message: SQL text is built from a formatted string. Pass values as parameters (?) instead.
     metadata:
       category: injection
-    pattern-either:
-      - pattern: $CONN.execute(f"...", ...)
-      - pattern: $CONN.execute("..." + $X, ...)
-      - pattern: $CONN.execute("...".format(...), ...)
-      - pattern: $CONN.execute("..." % $X, ...)
-      - patterns:
-          - pattern-either:
-              - pattern-inside: |
-                  $Q = f"..."
-                  ...
-              - pattern-inside: |
-                  $Q = "..." + $X
-                  ...
-              - pattern-inside: |
-                  $Q = "...".format(...)
-                  ...
-          - pattern: $CONN.execute($Q, ...)
+    patterns:
+      - pattern: $CONN.execute($SQL, ...)
+      - metavariable-pattern:
+          metavariable: $SQL
+          pattern-either:
+            - pattern: f"...{$X}..."
+            - pattern: '"..." + $X'
+            - pattern: '$X + "..."'
+            - pattern: '"...".format(...)'
+            - pattern: '"..." % $X'
+
+  - id: sql-built-in-a-variable
+    languages: [python]
+    severity: ERROR
+    message: SQL text is built from a formatted string. Pass values as parameters (?) instead.
+    metadata:
+      category: injection
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              $Q = f"...{$X}..."
+              ...
+          - pattern-inside: |
+              $Q = "..." + $X
+              ...
+          - pattern-inside: |
+              $Q = $X + "..."
+              ...
+          - pattern-inside: |
+              $Q = "...".format(...)
+              ...
+      - pattern: $CONN.execute($Q, ...)
 
   - id: shell-true-subprocess
     languages: [python]

@@ -22,6 +22,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="checkout of the PR head, full history: scanned as data, never executed")
     ap.add_argument("--trace-out", type=Path, default=Path("trace.json"))
     args = ap.parse_args(argv)
+    # Scanners run with their own working directories; relative paths would
+    # resolve against those (this broke the first CI run: Semgrep exit 7).
+    args.base_dir, args.pr_dir = args.base_dir.resolve(), args.pr_dir.resolve()
 
     cfg = tomllib.loads((args.base_dir / "config" / "security-gate.toml").read_text(encoding="utf-8"))
     gate_cfg, llm_cfg = cfg["gate"], cfg["llm"]
