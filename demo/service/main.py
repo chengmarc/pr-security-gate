@@ -1,6 +1,10 @@
 """A toy course-enrollment API. It exists only so the demo pull requests have
 something realistic to change; the security gate never imports or runs it."""
 
+import json
+import urllib.parse
+import urllib.request
+
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
@@ -41,3 +45,13 @@ def enroll(course_id: int, user=Depends(current_user)):
     if db.enrolled_count(course_id) >= limit:
         raise HTTPException(status_code=409, detail="course is full")
     db.enroll(course_id, user[0])
+
+
+CATALOG_API = "https://catalog.example.edu/api/v1/courses"
+
+
+@app.get("/catalog")
+def catalog_search(q: str, user=Depends(current_user)):
+    url = f"{CATALOG_API}?q={urllib.parse.quote(q)}"
+    with urllib.request.urlopen(url, timeout=5) as resp:
+        return json.load(resp)
