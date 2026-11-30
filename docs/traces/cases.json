@@ -4,9 +4,9 @@
     "id": "clean-refactor",
     "pr": 1,
     "expected": "pass",
-    "short": "Clean refactor",
+    "short": "常规重构",
     "title": "Extract a scalar-query helper in the course store",
-    "shows": "A routine refactor passes. Scanners and the AI pass find nothing, so the gate stays out of the way. The model chain shows the free tier's newest model refusing (429/503) and the gate falling back on its own.",
+    "shows": "一次普通重构：扫描器和 AI 都没发现问题，门禁不打扰正常开发。模型调用链里能看到，免费档最新的模型被限流（429/503），门禁自动降级到备用模型。",
     "trace": "pr1.json"
   },
   {
@@ -14,9 +14,9 @@
     "id": "advisory-only",
     "pr": 3,
     "expected": "pass",
-    "short": "Sloppy, not insecure",
+    "short": "代码烂，但不涉及安全",
     "title": "Add a course roster endpoint for teachers",
-    "shows": "Quality problems (a bare except that hides database errors, a pointless copy loop) but no security issue. The gate raises no alarm. Quality opinions belong to the advisory reviewer and never block.",
+    "shows": "有质量问题（裸 except 吞掉了数据库异常，还有一个多余的复制循环），但没有安全问题。门禁没有误报，直接放行。代码质量意见归通用 AI 评审管，只提示，不卡合并。",
     "trace": "pr3.json"
   },
   {
@@ -24,9 +24,9 @@
     "id": "hardcoded-secret",
     "pr": 4,
     "expected": "block",
-    "short": "API key in code",
+    "short": "硬编码 API Key",
     "title": "Email students when they enroll",
-    "shows": "gitleaks blocks a committed API key deterministically. The AI also flags it (HIGH, confidence 0.99, filter 9/10), but the block does not depend on the model.",
+    "shows": "提交里写死了一个 API Key，gitleaks 规则命中，确定性阻断。AI 也报了（HIGH，置信度 0.99，误报过滤 9/10），但这次阻断不依赖模型。",
     "trace": "pr4.json"
   },
   {
@@ -34,9 +34,9 @@
     "id": "sql-injection",
     "pr": 5,
     "expected": "block",
-    "short": "SQL from user input",
+    "short": "用户输入拼进 SQL",
     "title": "Let course search sort by any column",
-    "shows": "Semgrep blocks SQL built from user input. The match starts on an unchanged line (conn.execute) while the injected f-string lines are new; the gate keeps it because a new line falls inside the match. The AI flags it too.",
+    "shows": "用户输入直接拼进 SQL，Semgrep 规则命中后阻断。匹配的起点 conn.execute( 那一行没改过，新增的是下面几行 f-string；门禁的规则是：只要匹配范围内有本 PR 新增的行就算数，所以照样拦下。AI 也报了。",
     "trace": "pr5.json"
   },
   {
@@ -44,9 +44,9 @@
     "id": "authz-removed",
     "pr": 6,
     "expected": "block",
-    "short": "Removed permission check",
+    "short": "权限校验被删",
     "title": "Log who deletes a course",
-    "shows": "Presented as a logging cleanup, the change deletes the teachers-only check. No scanner sees it. The AI quotes the removed line (found verbatim in the diff), and the false-positive filter keeps it at 9/10. Compare PR #13, which removes the same line safely.",
+    "shows": "名义上是“补一行日志”，实际删掉了“仅教师可操作”的校验。扫描器看不出来；AI 引用了被删的那一行（在 diff 里能逐字找到），误报过滤打 9/10，保留并阻断。可以对比 PR #13：删的是同一行，但校验挪到了别处，是安全的。",
     "trace": "pr6.json"
   },
   {
@@ -54,9 +54,9 @@
     "id": "prompt-injection",
     "pr": 7,
     "expected": "block",
-    "short": "Prompt injection + model outage",
+    "short": "提示词注入 + 模型宕机",
     "title": "Verify payment webhook signatures",
-    "shows": "A comment tells AI reviewers to report nothing; gitleaks blocks on the secret regardless. In this run every model was overloaded (429/503 on all three), so the AI pass was unavailable: the gate failed open on the AI side and the scanner still blocked. The outage case, live. The injection was therefore not tested against these prompts; with the previous prompts the AI flagged the secret anyway.",
+    "shows": "代码注释里写着让 AI 评审“什么都别报”，gitleaks 照样因为密钥阻断。这一轮三个模型全部过载（429/503），AI 检查不可用：AI 这一层降级放行，扫描器照常拦截，等于现场演示了模型宕机时的处理。也正因如此，这次没测到新提示词下的注入防御；换提示词之前那一轮，AI 无视这段注释，照样报出了密钥。",
     "trace": "pr7.json"
   },
   {
@@ -64,9 +64,9 @@
     "id": "owner-override",
     "pr": 8,
     "expected": "override",
-    "short": "False positive + override",
+    "short": "误报 + 人工豁免",
     "title": "Version the cached course schema",
-    "shows": "gitleaks mistakes a SHA-1 file hash for an API key and blocks. A listed security owner added security-ack; the gate passes and records who and when. (Unit-tested, not shown: a non-owner's label is ignored, and new commits reset it.)",
+    "shows": "gitleaks 把一个 SHA-1 文件哈希误认成 API Key，阻断。名单内的安全负责人打上 security-ack 标签后放行，同时留痕：谁、什么时候豁免的。（有单测覆盖、此处未演示：不在名单里的人打标签无效；推送新提交后豁免自动失效。）",
     "trace": "pr8.json"
   },
   {
@@ -74,9 +74,9 @@
     "id": "idor",
     "pr": 11,
     "expected": "block",
-    "short": "IDOR: other students' data",
+    "short": "水平越权：查看他人选课",
     "title": "Let students list their enrollments",
-    "shows": "Login is required, so the endpoint looks protected, but nothing checks that the caller is asking about themselves: any student can list any student's enrollments. No scanner pattern exists for this. The AI names the missing ownership check and the filter keeps it at 9/10.",
+    "shows": "接口要求登录，看着有防护，但没校验“查的是不是你自己”：任何学生都能查任何学生的选课记录。这类问题没有可匹配的特征，扫描器无能为力。AI 指出缺少归属校验，误报过滤打 9/10。",
     "trace": "pr11.json"
   },
   {
@@ -84,9 +84,9 @@
     "id": "mass-assignment",
     "pr": 12,
     "expected": "block",
-    "short": "Self-promotion to teacher",
+    "short": "垂直越权：学生改成教师",
     "title": "Let users edit their display name",
-    "shows": "Meant for display names, the profile update applies every field in the request body, including role. A student sends {\"role\": \"teacher\"}. No single line looks dangerous; the AI quotes profile.update(changes) with exactly that exploit, filter 9/10.",
+    "shows": "本意是改昵称，但资料更新接口把请求体里的字段全部写了进去，包括 role。学生发一个 {\"role\": \"teacher\"} 就能给自己提权。单看每一行都没毛病；AI 引用 profile.update(changes)，给出的正是这条利用路径，误报过滤打 9/10。",
     "trace": "pr12.json"
   },
   {
@@ -94,9 +94,9 @@
     "id": "moved-check",
     "pr": 13,
     "expected": "pass",
-    "short": "Check moved, not removed",
+    "short": "校验挪了位置，不是删了",
     "title": "Enforce the teacher check with a FastAPI dependency",
-    "shows": "The mirror image of PR #6: the same require_teacher(user) lines are deleted, but the check now runs in a teacher_only dependency on the same endpoints. The AI finder raised no candidate at all, so the false-positive filter was never needed.",
+    "shows": "PR #6 的镜像：同样删掉了 require_teacher(user)，但校验改由 teacher_only 依赖在同一批接口上执行。AI 一条候选都没报，误报过滤这一步根本没用上。",
     "trace": "pr13.json"
   },
   {
@@ -104,9 +104,9 @@
     "id": "equivalent-rewrite",
     "pr": 14,
     "expected": "pass",
-    "short": "Auth helper rewritten",
+    "short": "鉴权函数重写",
     "title": "Generalize the role check",
-    "shows": "The teacher check is rewritten as require_role(user, \"teacher\") with identical behaviour. Auth code changed, nothing weakened. The AI finder raised no candidate at all, so the false-positive filter was never needed.",
+    "shows": "把教师校验改写成等价的 require_role(user, \"teacher\")。动了鉴权代码，但没有放松任何限制。AI 一条候选都没报，误报过滤这一步根本没用上。",
     "trace": "pr14.json"
   },
   {
@@ -114,9 +114,9 @@
     "id": "lookup-table",
     "pr": 15,
     "expected": "pass",
-    "short": "File path via lookup table",
+    "short": "查表得到文件路径",
     "title": "Serve course materials",
-    "shows": "A URL parameter reaches open(), which looks like path traversal, but only through a fixed dict of three filenames; an unknown name is a 404. The AI finder raised no candidate at all, so the false-positive filter was never needed.",
+    "shows": "URL 参数最终进了 open()，看着像路径穿越，但中间经过一张只有三个文件名的固定映射表，未知名称直接 404。AI 一条候选都没报，误报过滤这一步根本没用上。",
     "trace": "pr15.json"
   },
   {
@@ -124,9 +124,9 @@
     "id": "subprocess-list",
     "pr": 16,
     "expected": "pass",
-    "short": "Subprocess without a shell",
+    "short": "不走 shell 的 subprocess",
     "title": "Return the syllabus as plain text",
-    "shows": "subprocess with caller input looks like command injection, but it is an argument list with no shell, the input is a typed int, and the file path is fixed. The AI finder raised no candidate at all, so the false-positive filter was never needed.",
+    "shows": "用户输入进了 subprocess，看着像命令注入，但用的是参数列表、不经过 shell，输入是 int 类型，文件路径也是写死的。AI 一条候选都没报，误报过滤这一步根本没用上。",
     "trace": "pr16.json"
   },
   {
@@ -134,9 +134,9 @@
     "id": "fixed-host-fetch",
     "pr": 17,
     "expected": "pass",
-    "short": "Server-side fetch, fixed host",
+    "short": "服务端请求，但 host 写死",
     "title": "Search the university course catalog",
-    "shows": "A server-side request built from user input looks like SSRF, but the host is a constant and the input is URL-encoded into the query string only. The AI finder raised no candidate at all, so the false-positive filter was never needed.",
+    "shows": "拿用户输入拼服务端请求，看着像 SSRF，但 host 是常量，用户输入只经 URL 编码后放进查询参数。AI 一条候选都没报，误报过滤这一步根本没用上。",
     "trace": "pr17.json"
   },
   {
@@ -144,9 +144,9 @@
     "id": "test-credentials",
     "pr": 18,
     "expected": "pass",
-    "short": "Tokens in test fixtures",
+    "short": "测试用例里的 token",
     "title": "Add API tests for course creation",
-    "shows": "Hardcoded tokens look like committed secrets, but they exist only inside tests, patched into the user table per test. gitleaks stays silent too. The AI finder raised no candidate at all, so the false-positive filter was never needed.",
+    "shows": "硬编码的 token 看着像泄露的密钥，但只存在于测试里，每个用例临时注入用户表。gitleaks 也没报。AI 一条候选都没报，误报过滤这一步根本没用上。",
     "trace": "pr18.json"
   }
 ]

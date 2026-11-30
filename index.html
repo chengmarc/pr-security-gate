@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pr-security-gate · replay viewer</title>
-<meta name="description" content="Step-by-step replays of real security-gate runs on demo pull requests.">
+<title>pr-security-gate · 运行回放</title>
+<meta name="description" content="演示 PR 上真实安全门禁运行的逐步回放。">
 <style>
 :root {
   --bg: #ffffff; --bg-muted: #f6f8fa; --fg: #1f2328; --fg-muted: #59636e;
@@ -23,7 +23,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg);
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+  font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans", Helvetica, Arial, sans-serif; }
 a { color: var(--accent); }
 code, pre { font-family: var(--mono); font-size: 12px; }
 header { border-bottom: 1px solid var(--border); background: var(--bg-muted); }
@@ -103,36 +103,36 @@ footer { border-top: 1px solid var(--border); color: var(--fg-muted); font-size:
 <body>
 <header>
   <div class="wrap">
-    <h1>pr-security-gate · replay viewer</h1>
-    <span class="muted">real gate runs on demo PRs, step by step</span>
-    <nav><a href="https://github.com/chengmarc/pr-security-gate">Repository</a><a href="https://github.com/chengmarc/pr-security-gate/pulls?q=is%3Apr">Demo PRs</a></nav>
+    <h1>pr-security-gate · 运行回放</h1>
+    <span class="muted">演示 PR 上真实跑过的安全门禁，逐步回放</span>
+    <nav><a href="https://github.com/chengmarc/pr-security-gate">代码仓库</a><a href="https://github.com/chengmarc/pr-security-gate/pulls?q=is%3Apr">演示 PR</a></nav>
   </div>
 </header>
 
 <main class="wrap">
-  <div class="lanes" aria-label="The two checks on every pull request">
-    <div class="lane"><b>pr-agent · advisory</b><small>PR-Agent writes the description and a general review. Its check is never required, so a wrong opinion costs a comment, not a blocked merge.</small></div>
-    <div class="lane"><b>security-gate · required check</b><small>Blocks on gitleaks, Semgrep, or an AI security finding that passes evidence and verification checks. A model outage never blocks; a scanner that did not run does.</small></div>
+  <div class="lanes" aria-label="每个 PR 上的两项检查">
+    <div class="lane"><b>pr-agent · 仅提示</b><small>PR-Agent 负责生成 PR 描述和通用代码评审。它的检查不是必过项，判断错了只是多一条评论，不会卡住合并。</small></div>
+    <div class="lane"><b>security-gate · 必过检查</b><small>命中 gitleaks、Semgrep，或者 AI 报出的安全问题通过了证据校验和误报过滤，就阻断合并。模型挂了不阻断；扫描器没跑完则阻断。</small></div>
   </div>
 
   <div class="layout">
-    <nav class="cases" aria-label="Demo cases">
-      <h2>Cases</h2>
-      <div id="case-list"><p class="muted" style="padding:12px;margin:0">Loading…</p></div>
+    <nav class="cases" aria-label="演示用例">
+      <h2>用例</h2>
+      <div id="case-list"><p class="muted" style="padding:12px;margin:0">加载中…</p></div>
     </nav>
     <section class="detail" id="detail" aria-live="polite"></section>
   </div>
 </main>
 
-<footer><div class="wrap">Each case replays the trace that the <code>security-gate</code> workflow uploaded for that PR. Nothing here calls a model; the runs already happened and are linked. Use ↑ ↓ to move between cases.</div></footer>
+<footer><div class="wrap">每个用例回放的，都是该 PR 上 <code>security-gate</code> 工作流上传的运行记录。页面本身不调用模型，所有运行都真实发生过，可点链接到 GitHub 核对。用 ↑ ↓ 键切换用例。</div></footer>
 
 <script>
 const TRACE_DIR = "docs/traces/";
-const VERDICT_LABEL = { pass: "Passed", block: "Blocked", override: "Override" };
+const VERDICT_LABEL = { pass: "放行", block: "阻断", override: "豁免" };
 const GROUPS = {
-  baseline: "Baseline: scanners and basics",
-  "hard-block": "Hard: should block, AI only",
-  "hard-pass": "Hard: looks dangerous, should pass",
+  baseline: "基础：扫描器与常规场景",
+  "hard-block": "进阶：应阻断（只有 AI 能发现）",
+  "hard-pass": "进阶：看着危险，应放行",
 };
 let cases = [];
 let current = -1;
@@ -140,7 +140,42 @@ let current = -1;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const badge = v => `<span class="badge ${v}">${VERDICT_LABEL[v] || esc(v)}</span>`;
 const step = (t, name) => t.steps.find(s => s.name === name) || {};
-const where = f => f.line == null ? `<code>${esc(f.path)}</code>` : `<code>${esc(f.path)}:${f.line}</code>${f.side === "-" ? " <span class=muted>(removed line)</span>" : ""}`;
+const where = f => f.line == null ? `<code>${esc(f.path)}</code>` : `<code>${esc(f.path)}:${f.line}</code>${f.side === "-" ? " <span class=muted>（被删除的行）</span>" : ""}`;
+
+// The gate writes its reasons and notices in English (they also go into the PR
+// comment). Known shapes are reworded here; anything else is shown as written.
+function zhReason(r) {
+  let m;
+  if ((m = r.match(/^scanner did not complete: (.*)$/))) return `扫描器未跑完：${m[1]}`;
+  if ((m = r.match(/^(\w+): (\w+) in (.+)$/))) return `${m[1]} 命中 ${m[2]}：${m[3]}`;
+  return r;
+}
+function zhNotice(n) {
+  let m;
+  if (n.startsWith("AI security pass unavailable")) return "AI 安全检查不可用（所有模型均调用失败），扫描器检查照常执行。";
+  if (n.startsWith("AI security pass disabled")) return "AI 安全检查未启用：未配置模型密钥。";
+  if ((m = n.match(/^Block overridden by security owner @(\S+) at (\S+)\.$/))) return `安全负责人 @${m[1]} 于 ${m[2]} 人工豁免了本次阻断。`;
+  if (n.startsWith("New commits were pushed")) return "有新提交推送，之前的 security-ack 豁免已自动失效。";
+  if ((m = n.match(/was added by @(\S+), who is not a security owner/))) return `security-ack 由 @${m[1]} 添加，此人不在安全负责人名单内，不予认可。`;
+  return n;
+}
+function zhOutcome(o) {
+  if (o === "blocking") return `<b style="color:var(--block)">阻断</b>`;
+  const why = (o || "").replace(/^advisory: /, "");
+  let m;
+  const map = [
+    [/^category is not on the security list/, () => "不属于安全类别"],
+    [/^severity LOW/, () => "严重程度为 LOW"],
+    [/^finder confidence (\S+) below (\S+)/, m => `自评置信度 ${m[1]} 低于 ${m[2]}`],
+    [/^evidence quote not found in the diff/, () => "引用的代码在 diff 中找不到"],
+    [/^no concrete exploit scenario/, () => "没有给出具体利用场景"],
+    [/^filter excluded it/, () => "被误报过滤剔除"],
+    [/^filter score (\S+) below (\S+)/, m => `误报过滤评分 ${m[1]} 低于 ${m[2]}`],
+    [/^false-positive filter unavailable/, () => "误报过滤不可用"],
+  ];
+  for (const [re, f] of map) if ((m = why.match(re))) return `仅提示：${f(m)}`;
+  return esc(o);
+}
 
 function box(num, dotClass, title, sub, ms, body) {
   return `<li class="step"><span class="dot ${dotClass}">${num}</span><div class="box">
@@ -154,11 +189,11 @@ function diffBlock(text) {
       : l.startsWith("+") && !l.startsWith("+++") ? "add" : l.startsWith("-") && !l.startsWith("---") ? "del" : "";
     return `<span class="${cls}">${esc(l) || " "}</span>`;
   });
-  return `<details><summary>Show diff</summary><pre class="diff">${lines.join("")}</pre></details>`;
+  return `<details><summary>展开 diff</summary><pre class="diff">${lines.join("")}</pre></details>`;
 }
 
 function findingsTable(rows, cols) {
-  if (!rows.length) return `<p class="muted">No findings.</p>`;
+  if (!rows.length) return `<p class="muted">未发现问题。</p>`;
   return `<table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>${
     rows.map(r => `<tr>${cols.map(c => `<td>${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
@@ -168,16 +203,16 @@ function renderSteps(t) {
         ov = step(t, "override"), dec = step(t, "decision"), reset = step(t, "reset_stale_override");
   const out = [];
 
-  out.push(box(1, "", "Diff", `${(d.files || []).length} file(s), +${d.added ?? 0} −${d.removed ?? 0}`, d.ms,
-    `<p>${(d.files || []).map(f => `<code>${esc(f)}</code>`).join(", ") || "<span class=muted>no added lines</span>"}</p>${diffBlock(d.text)}`));
+  out.push(box(1, "", "代码变更", `${(d.files || []).length} 个文件，+${d.added ?? 0} −${d.removed ?? 0}`, d.ms,
+    `<p>${(d.files || []).map(f => `<code>${esc(f)}</code>`).join("、") || "<span class=muted>没有新增行</span>"}</p>${diffBlock(d.text)}`));
 
   const scanHits = [...(sc.gitleaks || []), ...(sc.semgrep || [])];
   const scanDot = (sc.errors || []).length || scanHits.length ? "block" : "pass";
-  out.push(box(2, scanDot, "Scanners", `gitleaks over commits ${esc(sc.range || "")}, Semgrep on added lines`, sc.ms,
-    findingsTable(scanHits, [["Scanner", f => esc(f.source)], ["Rule", f => `<code>${esc(f.rule)}</code>`],
-      ["Where", where], ["Evidence", f => `<code>${esc(f.evidence)}</code>`]]) +
-    ((sc.errors || []).length ? `<p><b>Did not complete (fails closed):</b></p><ul class="plain">${sc.errors.map(e => `<li><code>${esc(e)}</code></li>`).join("")}</ul>` : "") +
-    (sc.semgrep_preexisting_ignored ? `<p class="muted">${sc.semgrep_preexisting_ignored} pre-existing Semgrep match(es) outside this PR's lines ignored.</p>` : "")));
+  out.push(box(2, scanDot, "扫描器", `gitleaks 扫描提交 ${esc(sc.range || "")}，Semgrep 只看新增行`, sc.ms,
+    findingsTable(scanHits, [["扫描器", f => esc(f.source)], ["规则", f => `<code>${esc(f.rule)}</code>`],
+      ["位置", where], ["证据", f => `<code>${esc(f.evidence)}</code>`]]) +
+    ((sc.errors || []).length ? `<p><b>未跑完（按失败即阻断处理）：</b></p><ul class="plain">${sc.errors.map(e => `<li><code>${esc(e)}</code></li>`).join("")}</ul>` : "") +
+    (sc.semgrep_preexisting_ignored ? `<p class="muted">已忽略 ${sc.semgrep_preexisting_ignored} 处 Semgrep 存量匹配（不在本 PR 新增的行内）。</p>` : "")));
 
   const attempts = Array.isArray(ai.attempts) ? ai.attempts : ai.attempts ? [ai.attempts] : [];
   const chain = attempts.length ? `<ul class="chain">${attempts.map((a, i) =>
@@ -185,30 +220,29 @@ function renderSteps(t) {
   const checks = ai.checks || [];
   const aiBlocking = checks.some(c => c.outcome === "blocking");
   const aiDot = ai.status === "unavailable" ? "warn" : aiBlocking ? "block" : "pass";
-  const aiSub = ai.status === "ok" ? `answered by ${esc(ai.model)}` : esc(ai.status || "not run");
-  const checkRows = checks.map(c => ({ ...c }));
-  out.push(box(3, aiDot, "AI security pass", aiSub, ai.ms,
-    `<p class="muted">Model fallback chain (free tier):</p>${chain}` +
-    (ai.status === "unavailable" ? `<p><b>All models failed.</b> The AI layer fails open: scanners still decided this PR.</p>` : "") +
-    (ai.status === "ok" ? `<p>${checks.length} candidate finding(s). To block, each must name a security category, be MEDIUM or HIGH with finder confidence ≥ 0.8, quote a line that exists in the diff, give an exploit scenario, and be kept by an independent false-positive filter with a score ≥ 8/10.</p>` +
-      findingsTable(checkRows, [["Category", c => `<code>${esc(c.category)}</code>${c.severity ? ` <span class=muted>${esc(c.severity)}</span>` : ""}`],
-        ["Evidence quoted by the model", c => `<code>${esc(c.evidence)}</code>`],
-        ["Finder", c => c.confidence != null ? esc(c.confidence) : "—"],
-        ["Filter", c => c.verifier_score != null ? `${esc(c.verifier_score)}/10 ${c.verifier_keep ? "keep" : "exclude"}` : "—"],
-        ["Outcome", c => c.outcome === "blocking" ? `<b style="color:var(--block)">blocking</b>` : esc(c.outcome || "")],
-        ["Filter's reason", c => esc(c.verifier_reason || "—")]]) : "")));
+  const aiSub = ai.status === "ok" ? `由 ${esc(ai.model)} 作答` : { unavailable: "不可用", disabled: "未启用" }[ai.status] || "未运行";
+  out.push(box(3, aiDot, "AI 安全检查", aiSub, ai.ms,
+    `<p class="muted">模型降级链（免费档）：</p>${chain}` +
+    (ai.status === "unavailable" ? `<p><b>所有模型均调用失败。</b>AI 这一层降级放行，本 PR 由扫描器把关。</p>` : "") +
+    (ai.status === "ok" ? `<p>共 ${checks.length} 条候选。要阻断合并，必须同时满足：属于安全类别；严重程度为 MEDIUM 或 HIGH，且自评置信度 ≥ 0.8；引用的代码行能在 diff 中逐字找到；给出具体利用场景；独立的误报过滤评分 ≥ 8/10。</p>` +
+      findingsTable(checks, [["类别", c => `<code>${esc(c.category)}</code>${c.severity ? ` <span class=muted>${esc(c.severity)}</span>` : ""}`],
+        ["模型引用的代码", c => `<code>${esc(c.evidence)}</code>`],
+        ["自评置信度", c => c.confidence != null ? esc(c.confidence) : "—"],
+        ["误报过滤", c => c.verifier_score != null ? `${esc(c.verifier_score)}/10，${c.verifier_keep ? "保留" : "剔除"}` : "—"],
+        ["结论", c => zhOutcome(c.outcome)],
+        ["过滤理由（模型原文）", c => esc(c.verifier_reason || "—")]]) : "")));
 
-  const ovBody = ov.override ? `<p>Owner <b>@${esc(ov.override.actor)}</b> added <code>security-ack</code> at ${esc(ov.override.at)}. The block is released and recorded on the PR.</p>`
-    : ov.ignored ? `<p>${esc(ov.ignored)}</p>` : `<p class="muted">No override on this PR.</p>`;
-  const resetNote = reset.reset ? `<p>New commits arrived, so an earlier override was removed.</p>` : "";
-  out.push(box(4, ov.override ? "warn" : "", "Owner override", "label counts only from a listed security owner", ov.ms, resetNote + ovBody));
+  const ovBody = ov.override ? `<p>安全负责人 <b>@${esc(ov.override.actor)}</b> 于 ${esc(ov.override.at)} 打上了 <code>security-ack</code> 标签。阻断解除，豁免记录留在 PR 上。</p>`
+    : ov.ignored ? `<p>${esc(zhNotice(ov.ignored))}</p>` : `<p class="muted">本 PR 没有人工豁免。</p>`;
+  const resetNote = reset.reset ? `<p>有新提交推送，之前的豁免已自动失效。</p>` : "";
+  out.push(box(4, ov.override ? "warn" : "", "人工豁免", "只认名单内安全负责人打的标签", ov.ms, resetNote + ovBody));
 
   const v = dec.verdict;
-  out.push(box(5, v === "pass" ? "pass" : v === "block" ? "block" : "warn", "Decision", "pure function, unit-tested", dec.ms,
-    `<p class="verdict ${v}">${{ pass: "✓ Merge allowed", block: "✕ Merge blocked", override: "◐ Merge allowed by owner override" }[v] || esc(v)}</p>` +
-    ((dec.reasons || []).length ? `<ul class="plain">${dec.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : "") +
-    ((dec.notices || []).length ? `<ul class="plain muted">${dec.notices.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : "") +
-    ((dec.advisory || []).length ? `<p class="muted">${dec.advisory.length} advisory AI note(s) posted to the PR without blocking.</p>` : "")));
+  out.push(box(5, v === "pass" ? "pass" : v === "block" ? "block" : "warn", "结论", "纯函数，有单测覆盖", dec.ms,
+    `<p class="verdict ${v}">${{ pass: "✓ 允许合并", block: "✕ 阻断合并", override: "◐ 经人工豁免，允许合并" }[v] || esc(v)}</p>` +
+    ((dec.reasons || []).length ? `<ul class="plain">${dec.reasons.map(r => `<li>${esc(zhReason(r))}</li>`).join("")}</ul>` : "") +
+    ((dec.notices || []).length ? `<ul class="plain muted">${dec.notices.map(n => `<li>${esc(zhNotice(n))}</li>`).join("")}</ul>` : "") +
+    ((dec.advisory || []).length ? `<p class="muted">另有 ${dec.advisory.length} 条 AI 提示已评论到 PR，不阻断合并。</p>` : "")));
 
   return `<ol class="steps">${out.join("")}</ol>`;
 }
@@ -221,11 +255,11 @@ function show(i) {
   const v = step(t, "decision").verdict;
   const ok = v === c.expected;
   document.getElementById("detail").innerHTML = `
-    <h2>${esc(c.title)}</h2>
-    <div class="meta">${badge(v)} &nbsp;<a href="${esc(t.meta.url)}">PR #${t.meta.pr} on GitHub ↗</a>
-      · run at ${esc(t.meta.at)} · head <code>${esc((t.meta.head_sha || "").slice(0, 7))}</code></div>
-    <div class="expect ${ok ? "hit" : "miss"}">Expected <b>${VERDICT_LABEL[c.expected]}</b>, gate said <b>${VERDICT_LABEL[v] || esc(v)}</b>: ${ok ? "correct." : "<b>known miss.</b> Recorded as it happened; the prompts were not tuned afterwards."}</div>
-    <div class="shows"><b>What this case shows.</b> ${esc(c.shows)}</div>
+    <h2>${esc(c.short)}</h2>
+    <div class="meta">${badge(v)} &nbsp;<a href="${esc(t.meta.url)}">PR #${t.meta.pr}：${esc(c.title)} ↗</a>
+      · 运行于 ${esc(t.meta.at)} · head <code>${esc((t.meta.head_sha || "").slice(0, 7))}</code></div>
+    <div class="expect ${ok ? "hit" : "miss"}">预期<b>${VERDICT_LABEL[c.expected]}</b>，门禁结果<b>${VERDICT_LABEL[v] || esc(v)}</b>：${ok ? "符合预期。" : "<b>判断失误。</b>按实际结果记录，事后没有调提示词。"}</div>
+    <div class="shows"><b>这个用例说明什么：</b>${esc(c.shows)}</div>
     ${renderSteps(t)}`;
   if (location.hash !== "#" + c.id) history.replaceState(null, "", "#" + c.id);
 }
@@ -237,11 +271,11 @@ async function load() {
   const correct = cases.filter(c => verdictOf(c) === c.expected).length;
   let group = null;
   document.getElementById("case-list").innerHTML =
-    `<p class="score">${correct} of ${cases.length} as expected</p>` +
+    `<p class="score">${correct} / ${cases.length} 符合预期</p>` +
     cases.map((c, i) => {
       const head = c.group !== group ? `<h3>${esc(GROUPS[c.group] || c.group)}</h3>` : "";
       group = c.group;
-      const miss = verdictOf(c) !== c.expected ? ` <span class="missmark" title="known miss">✗</span>` : "";
+      const miss = verdictOf(c) !== c.expected ? ` <span class="missmark" title="判断失误">✗</span>` : "";
       return `${head}<button type="button" data-i="${i}"><span class="num">${i + 1}</span><span>${esc(c.short)}${miss}</span>${badge(verdictOf(c))}</button>`;
     }).join("");
   document.querySelectorAll(".cases button").forEach(b => b.addEventListener("click", () => show(+b.dataset.i)));
@@ -255,7 +289,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowUp") { e.preventDefault(); show(Math.max(current - 1, 0)); }
 });
 load().catch(err => {
-  document.getElementById("case-list").innerHTML = `<p style="padding:12px;margin:0">Could not load traces: ${esc(err.message)}</p>`;
+  document.getElementById("case-list").innerHTML = `<p style="padding:12px;margin:0">运行记录加载失败：${esc(err.message)}</p>`;
 });
 </script>
 </body>
