@@ -51,20 +51,18 @@ def delete_course(course_id: int) -> None:
         conn.execute("DELETE FROM courses WHERE id = ?", (course_id,))
 
 
-def enrolled_count(course_id: int) -> int:
+def _scalar(sql: str, params: tuple):
     with connect() as conn:
-        row = conn.execute(
-            "SELECT COUNT(*) AS n FROM enrollments WHERE course_id = ?", (course_id,)
-        ).fetchone()
-        return row["n"]
+        row = conn.execute(sql, params).fetchone()
+        return None if row is None else row[0]
+
+
+def enrolled_count(course_id: int) -> int:
+    return _scalar("SELECT COUNT(*) FROM enrollments WHERE course_id = ?", (course_id,))
 
 
 def capacity(course_id: int) -> int | None:
-    with connect() as conn:
-        row = conn.execute(
-            "SELECT capacity FROM courses WHERE id = ?", (course_id,)
-        ).fetchone()
-        return None if row is None else row["capacity"]
+    return _scalar("SELECT capacity FROM courses WHERE id = ?", (course_id,))
 
 
 def enroll(course_id: int, student: str) -> None:
