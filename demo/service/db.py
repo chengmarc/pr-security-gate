@@ -73,3 +73,11 @@ def enroll(course_id: int, student: str) -> None:
             "INSERT OR IGNORE INTO enrollments (course_id, student) VALUES (?, ?)",
             (course_id, student),
         )
+
+
+def students(course_id: int) -> list[str]:
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT student FROM enrollments WHERE course_id = ?", (course_id,)
+        )
+        return [row["student"] for row in rows]
