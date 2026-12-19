@@ -2,7 +2,7 @@
 
 AI reviews every pull request, but **only security problems can block a merge.**
 
-**[Replay viewer →](https://chengmarc.com/pr-security-gate/)** fifteen real runs, step by step &nbsp;·&nbsp; **[Demo PRs →](https://github.com/chengmarc/pr-security-gate/pulls)** the same runs on GitHub
+**[Replay viewer →](https://pr-security-gate.chengmarc.com/)** fifteen real runs, step by step &nbsp;·&nbsp; **[Demo PRs →](https://github.com/chengmarc/pr-security-gate/pulls)** the same runs on GitHub
 
 ## The problem
 
@@ -62,7 +62,7 @@ Fifteen real PRs in this repo, each run once. All fifteen came out as expected.
 | Should block | another student's data readable (IDOR); a student promoting themselves to teacher | blocked by the AI; no scanner pattern exists for either |
 | Looks dangerous, should pass | check moved not removed, auth helper rewritten, file path via lookup table, subprocess without shell, fixed-host request, tokens in tests | all passed, no false alarms |
 
-The [viewer](https://chengmarc.com/pr-security-gate/) shows every step of every run; each case links to its PR.
+The [viewer](https://pr-security-gate.chengmarc.com/) shows every step of every run; each case links to its PR.
 
 ## Run it
 

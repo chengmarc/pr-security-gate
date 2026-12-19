@@ -1,0 +1,15 @@
+# Only index.html and docs/ are the viewer (wrangler.jsonc publishes this folder).
+.git
+.github
+.gitattributes
+.gitignore
+.wrangler
+wrangler.jsonc
+node_modules
+config
+demo
+src
+tests
+pyproject.toml
+README.md
+LICENSE
