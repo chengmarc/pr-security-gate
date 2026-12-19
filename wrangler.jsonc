@@ -1,0 +1,12 @@
+// The replay viewer on Cloudflare: a Worker that only serves the viewer's
+// files (static assets, no script), at pr-security-gate.chengmarc.com.
+// Workers Builds deploys it on every push to main; `npx wrangler deploy`
+// does the same by hand. .assetsignore leaves everything but index.html and
+// docs/ off the web.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "pr-security-gate",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "." },
+  "routes": [{ "pattern": "pr-security-gate.chengmarc.com", "custom_domain": true }]
+}

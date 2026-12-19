@@ -6,3 +6,4 @@ build/
 dist/
 demo/service/courses.db
 trace.json
+.wrangler/
